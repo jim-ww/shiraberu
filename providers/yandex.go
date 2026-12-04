@@ -2,11 +2,8 @@ package providers
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -27,6 +24,8 @@ type yandex struct {
 type YandexOption func(*yandex)
 
 // WithYandexSearchType sets the search type ("web" or "images").
+//
+// Deprecated: use SearchImages, or search with providers.CategoryImages.
 func WithYandexSearchType(searchType string) YandexOption {
 	return func(y *yandex) {
 		if searchType == "web" || searchType == "images" {
@@ -62,6 +61,9 @@ func (y *yandex) Search(ctx context.Context, query string, page int) ([]SearchRe
 	if query == "" {
 		return nil, nil
 	}
+	if y.searchType == "images" {
+		return y.SearchImages(ctx, query, page)
+	}
 
 	searchURL := y.buildURL(query, page)
 
@@ -81,37 +83,23 @@ func (y *yandex) Search(ctx context.Context, query string, page int) ([]SearchRe
 		return nil, ErrCaptcha
 	}
 
-	if y.searchType == "web" {
-		return y.parseWebResults(body, page)
-	}
-	return y.parseImageResults(body, page)
+	return y.parseWebResults(body, page)
 }
 
 func (y *yandex) buildURL(query string, page int) string {
-	if y.searchType == "web" {
-		params := url.Values{}
-		params.Set("tmpl_version", "releases")
-		params.Set("text", query)
-		params.Set("web", "1")
-		params.Set("frame", "1")
-		params.Set("searchid", "3131712")
-		if y.language != "" {
-			params.Set("lang", y.language)
-		}
-		if page > 1 {
-			params.Set("p", strconv.Itoa(page-1))
-		}
-		return "https://yandex.com/search/site/?" + params.Encode()
-	}
-
-	// Images
 	params := url.Values{}
+	params.Set("tmpl_version", "releases")
 	params.Set("text", query)
-	params.Set("uinfo", "sw-1920-sh-1080-ww-1125-wh-999")
+	params.Set("web", "1")
+	params.Set("frame", "1")
+	params.Set("searchid", "3131712")
+	if y.language != "" {
+		params.Set("lang", y.language)
+	}
 	if page > 1 {
 		params.Set("p", strconv.Itoa(page-1))
 	}
-	return "https://yandex.com/images/search?" + params.Encode()
+	return "https://yandex.com/search/site/?" + params.Encode()
 }
 
 func (y *yandex) parseWebResults(body []byte, page int) ([]SearchResult, error) {
@@ -153,107 +141,4 @@ func (y *yandex) parseWebResults(body []byte, page int) ([]SearchResult, error) 
 		return nil, nil
 	}
 	return results, nil
-}
-
-// parseImageResults parses Yandex image search results (HTML with embedded JSON).
-func (y *yandex) parseImageResults(body []byte, page int) ([]SearchResult, error) {
-	htmlStr := string(body)
-
-	// Extract the JSON data embedded in the page
-	// Pattern: {"location":"/images/search/...advRsyaSearchColumn":null}}
-	// or {"location":"/images/search/...false}}}
-	jsonData := y.extractImageJSON(htmlStr)
-	if jsonData == "" {
-		return nil, ErrMalformedResponse
-	}
-
-	var data yandexImageResponse
-	if err := json.Unmarshal([]byte(jsonData), &data); err != nil {
-		return nil, ErrMalformedResponse
-	}
-
-	var results []SearchResult
-
-	for _, item := range data.InitialState.SerpList.Items.Entities {
-		title := item.Snippet.Title
-		sourceURL := item.Snippet.URL
-
-		// Find the best image source
-		imageSource := item.ViewerData.Thumb
-		for _, dup := range item.ViewerData.Dups {
-			if dup.H > imageSource.H {
-				imageSource = dup
-			}
-		}
-		for _, preview := range item.ViewerData.Preview {
-			if preview.H > imageSource.H {
-				imageSource = preview
-			}
-		}
-
-		results = append(results, SearchResult{
-			Title:       title,
-			URL:         sourceURL,
-			Description: fmt.Sprintf("%d x %d", imageSource.W, imageSource.H),
-			Provider:    "yandex",
-			Page:        page,
-			Position:    len(results),
-		})
-		_ = imageSource.URL // could be used for thumbnail
-		_ = item.Image      // could be used for thumbnail
-	}
-
-	if len(results) == 0 {
-		return nil, nil
-	}
-	return results, nil
-}
-
-// extractImageJSON extracts the JSON data from Yandex image search HTML.
-func (y *yandex) extractImageJSON(htmlStr string) string {
-	// Try first pattern: {"location":"/images/search/...advRsyaSearchColumn":null}}
-	re := regexp.MustCompile(`{"location":"/images/search/.*?advRsyaSearchColumn":null}}`)
-	match := re.FindString(htmlStr)
-	if match != "" {
-		return match
-	}
-
-	// Try second pattern: {"location":"/images/search/...false}}}
-	re2 := regexp.MustCompile(`{"location":"/images/search/.*?false}}}`)
-	match = re2.FindString(htmlStr)
-	if match != "" {
-		return match
-	}
-
-	return ""
-}
-
-// JSON structs for Yandex image search.
-type yandexImageResponse struct {
-	InitialState struct {
-		SerpList struct {
-			Items struct {
-				Entities map[string]yandexImageItem `json:"entities"`
-			} `json:"items"`
-		} `json:"serpList"`
-	} `json:"initialState"`
-}
-
-type yandexImageItem struct {
-	Snippet struct {
-		Title string `json:"title"`
-		URL   string `json:"url"`
-	} `json:"snippet"`
-	Image      string `json:"image"`
-	ViewerData struct {
-		Thumb   yandexImageSize   `json:"thumb"`
-		Dups    []yandexImageSize `json:"dups"`
-		Preview []yandexImageSize `json:"preview"`
-	} `json:"viewerData"`
-}
-
-type yandexImageSize struct {
-	URL string `json:"url"`
-	W   int    `json:"w"`
-	H   int    `json:"h"`
 }
