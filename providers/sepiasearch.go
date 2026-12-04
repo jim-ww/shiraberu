@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 func init() {
@@ -34,6 +35,10 @@ func (*sepiaSearch) Name() string {
 }
 
 func (s *sepiaSearch) Search(ctx context.Context, query string, page int) ([]SearchResult, error) {
+	return s.SearchVideos(ctx, query, page)
+}
+
+func (s *sepiaSearch) SearchVideos(ctx context.Context, query string, page int) ([]SearchResult, error) {
 	if query == "" {
 		return nil, nil
 	}
@@ -84,10 +89,18 @@ func (s *sepiaSearch) buildURL(query string, page int) string {
 }
 
 func (s *sepiaSearch) parseJSONResponse(body []byte, page int) ([]SearchResult, error) {
+	type named struct {
+		DisplayName string `json:"displayName"`
+	}
 	type video struct {
-		Name        string  `json:"name"`
-		URL         string  `json:"url"`
-		Description *string `json:"description"`
+		Name         string    `json:"name"`
+		URL          string    `json:"url"`
+		Description  *string   `json:"description"`
+		Duration     int       `json:"duration"`
+		ThumbnailURL string    `json:"thumbnailUrl"`
+		PublishedAt  time.Time `json:"publishedAt"`
+		Channel      named     `json:"channel"`
+		Account      named     `json:"account"`
 	}
 	type response struct {
 		Data  []video `json:"data"`
@@ -111,6 +124,11 @@ func (s *sepiaSearch) parseJSONResponse(body []byte, page int) ([]SearchResult, 
 			desc = *v.Description
 		}
 
+		author := v.Channel.DisplayName
+		if author == "" {
+			author = v.Account.DisplayName
+		}
+
 		results = append(results, SearchResult{
 			Title:       strings.TrimSpace(v.Name),
 			URL:         strings.TrimSpace(v.URL),
@@ -118,6 +136,10 @@ func (s *sepiaSearch) parseJSONResponse(body []byte, page int) ([]SearchResult, 
 			Provider:    s.Name(),
 			Position:    i,
 			Page:        page,
+			Thumbnail:   v.ThumbnailURL,
+			Duration:    FormatDuration(v.Duration),
+			Author:      strings.TrimSpace(author),
+			Published:   v.PublishedAt,
 		})
 	}
 
