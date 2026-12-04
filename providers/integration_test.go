@@ -39,11 +39,8 @@ func testProvider(t *testing.T, name string, category Category) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
-	// media is sparse on social platforms, so use a broad query for it
-	query := "golang"
-	if category != CategoryWeb {
-		query = "cats"
-	}
+	// media is sparse on social platforms, so use broad queries for it
+	query := map[Category]string{CategoryWeb: "golang", CategoryImages: "cats", CategoryVideos: "cat video"}[category]
 	results, err := search(ctx, query, 0)
 	if errors.Is(err, ErrRequestBlocked) || errors.Is(err, ErrCaptcha) {
 		t.Skipf("provider blocked this environment: %v", err)
