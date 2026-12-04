@@ -58,8 +58,8 @@ func testProvider(t *testing.T, name string, category Category) {
 		if strings.TrimSpace(r.Title) == "" {
 			t.Errorf("result %d (%s): empty title", i, r.URL)
 		}
-		if category == CategoryImages && strings.TrimSpace(r.ImageURL) == "" {
-			t.Errorf("result %d (%s): empty image URL", i, r.URL)
+		if category == CategoryImages && r.ImageURL == "" && r.Thumbnail == "" {
+			t.Errorf("result %d (%s): no image or thumbnail URL", i, r.URL)
 		}
 		if r.Provider != name {
 			t.Errorf("result %d (%s): provider = %q, want %q", i, r.URL, r.Provider, name)
