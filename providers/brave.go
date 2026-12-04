@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -101,10 +100,12 @@ func (b *Brave) safeSearchCookie() string {
 
 func (b *Brave) parseResults(doc *goquery.Document, page int) []SearchResult {
 	const (
-		resultSelector = "#results .snippet"
+		resultSelector = `.snippet[data-type="web"]`
 		titleSelector  = ".search-snippet-title"
-		urlSelector    = ".result-wrapper .l1"
+		linkSelector   = "a.l1"
+		citeSelector   = "cite.snippet-url"
 		descSelector   = ".generic-snippet .content"
+		dateSelector   = "span.t-secondary"
 	)
 
 	var results []SearchResult
@@ -115,17 +116,23 @@ func (b *Brave) parseResults(doc *goquery.Document, page int) []SearchResult {
 			return
 		}
 
-		href, ok := s.Find(urlSelector).First().Attr("href")
-		if !ok || href == "" {
+		href, _ := s.Find(linkSelector).First().Attr("href")
+		href = strings.TrimSpace(href)
+		if !strings.HasPrefix(href, "http://") && !strings.HasPrefix(href, "https://") {
+			// result links are opaque /go/v1/<token> redirects; rebuild from displayed URL
+			href = urlFromCite(s.Find(citeSelector).First().Text())
+		}
+		if href == "" {
 			return
 		}
 
-		description := strings.TrimSpace(s.Find(descSelector).First().Text())
-		description = b.cleanDescription(description)
+		desc := s.Find(descSelector).First()
+		desc.Find(dateSelector).Remove()
+		description := strings.TrimSpace(desc.Text())
 
 		results = append(results, SearchResult{
 			Title:       title,
-			URL:         strings.TrimSpace(href),
+			URL:         href,
 			Description: description,
 			Page:        page,
 			Position:    i,
@@ -136,9 +143,31 @@ func (b *Brave) parseResults(doc *goquery.Document, page int) []SearchResult {
 	return results
 }
 
-// cleanDescription removes date prefixes like "2 weeks ago -" or "January 20, 2025 -"
-func (b *Brave) cleanDescription(desc string) string {
-	re := regexp.MustCompile(`^[^-]+\s*-\s*`)
-	desc = re.ReplaceAllString(desc, "")
-	return strings.TrimSpace(desc)
+// urlFromCite rebuilds a URL from Brave's displayed form, e.g.
+// "https://en.wikipedia.org › wiki › Go_(programming_language)".
+// The path is kept only if every segment looks like a real path segment;
+// otherwise (prettified titles, truncation) only the site root is returned.
+func urlFromCite(cite string) string {
+	parts := strings.Split(cite, "›")
+	host := strings.TrimSpace(parts[0])
+	if host == "" {
+		return ""
+	}
+	if !strings.Contains(host, "://") {
+		host = "https://" + host
+	}
+
+	var segs []string
+	for _, p := range parts[1:] {
+		p = strings.TrimSpace(p)
+		// "home" marks a site breadcrumb rather than a URL path
+		if p == "" || strings.ContainsAny(p, " \t…") || strings.EqualFold(p, "home") {
+			return host
+		}
+		segs = append(segs, p)
+	}
+	if len(segs) == 0 {
+		return host
+	}
+	return host + "/" + strings.Join(segs, "/")
 }
