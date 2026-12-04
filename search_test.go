@@ -91,3 +91,37 @@ func TestSearchStopsWhenProviderFails(t *testing.T) {
 		t.Fatalf("got %d results, want 1", len(resp.Results))
 	}
 }
+
+type fakeImageProvider struct{ fakeProvider }
+
+func (f fakeImageProvider) SearchImages(ctx context.Context, q string, page int) ([]providers.SearchResult, error) {
+	results, err := f.Search(ctx, q, page)
+	for i := range results {
+		results[i].ImageURL = fmt.Sprintf("%s/img%d.png", results[i].URL, i)
+		results[i].URL = "https://same-page.example"
+	}
+	return results, err
+}
+
+func TestSearchCategory(t *testing.T) {
+	resp := search(t, SearchRequest{Query: "q", Category: providers.CategoryImages},
+		fakeProvider{name: "web", pages: 1, perPage: 3},
+		fakeImageProvider{fakeProvider{name: "img", pages: 1, perPage: 3}},
+	)
+	if len(resp.Results) != 3 {
+		t.Fatalf("got %d results, want 3 (deduplicated by image URL)", len(resp.Results))
+	}
+	for _, r := range resp.Results {
+		if r.Provider != "img" {
+			t.Fatalf("got result from %q, want only img", r.Provider)
+		}
+	}
+}
+
+func TestSearchUnsupportedCategory(t *testing.T) {
+	_, err := Search(context.Background(), SearchRequest{Query: "q", Category: providers.CategoryVideos},
+		WithProviders(fakeProvider{name: "web", pages: 1, perPage: 1}))
+	if !errors.Is(err, ErrUnsupportedCategory) {
+		t.Fatalf("got err %v, want ErrUnsupportedCategory", err)
+	}
+}

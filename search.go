@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -19,10 +20,12 @@ import (
 )
 
 type SearchRequest struct {
-	Query           string
-	MinResults      int
-	MaxResults      int
-	StartFromPage   int
+	Query         string
+	MinResults    int
+	MaxResults    int
+	StartFromPage int
+	// Category to search in, web by default. Providers that don't support it are skipped.
+	Category        providers.Category
 	providers       []providers.SearchProvider
 	providerLimiter map[string]*rate.Limiter
 	normalizeURL    func(url string) (normalized string)
@@ -35,6 +38,8 @@ type SearchResponse struct {
 	HasMore      bool                     `json:"has_more"`
 	RequestsMade uint64                   `json:"requests_made"`
 }
+
+var ErrUnsupportedCategory = errors.New("no provider supports category")
 
 type Option func(SearchRequest) SearchRequest
 
@@ -75,7 +80,7 @@ func WithDebugLogging() Option {
 
 func cacheKey(req SearchRequest, providers []string) string {
 	encodedQuery := base64.StdEncoding.EncodeToString([]byte(strings.ToLower(req.Query)))
-	return fmt.Sprintf("page:%d|min:%d|max:%d|providers:%s|query:%s", req.StartFromPage, req.MinResults, req.MaxResults, strings.Join(providers, ","), encodedQuery)
+	return fmt.Sprintf("category:%s|page:%d|min:%d|max:%d|providers:%s|query:%s", req.Category, req.StartFromPage, req.MinResults, req.MaxResults, strings.Join(providers, ","), encodedQuery)
 }
 
 func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchResponse, error) {
@@ -89,13 +94,27 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 		req.normalizeURL = defaultNormalizeURL
 	}
 
-	cacheKey := func() string {
-		providers := make([]string, 0, len(req.providers))
-		for i := range req.providers {
-			providers = append(providers, req.providers[i].Name())
+	if req.Category == "" {
+		req.Category = providers.CategoryWeb
+	}
+
+	type searcher struct {
+		name   string
+		search providers.SearchFunc
+	}
+	searchers := []searcher{}
+	names := []string{}
+	for _, p := range req.providers {
+		if search, ok := providers.SearchFuncFor(p, req.Category); ok {
+			searchers = append(searchers, searcher{p.Name(), search})
+			names = append(names, p.Name())
 		}
-		return cacheKey(req, providers)
-	}()
+	}
+	if len(searchers) == 0 {
+		return SearchResponse{}, fmt.Errorf("%w: %s", ErrUnsupportedCategory, req.Category)
+	}
+
+	cacheKey := cacheKey(req, names)
 
 	var resp SearchResponse
 
@@ -121,36 +140,36 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 	wg := new(sync.WaitGroup)
 	requestsMade := uint64(0)
 	providerHasMorePages := new(sync.Map)
-	for i := range req.providers {
-		providerHasMorePages.Store(req.providers[i].Name(), true)
+	for _, sr := range searchers {
+		providerHasMorePages.Store(sr.name, true)
 	}
 
 	queryPage := func(page int) {
 		defer close(resultsChan)
-		for _, provider := range req.providers {
+		for _, provider := range searchers {
 			wg.Go(func() {
-				if hasMorePages, ok := providerHasMorePages.Load(provider.Name()); ok && !hasMorePages.(bool) {
+				if hasMorePages, ok := providerHasMorePages.Load(provider.name); ok && !hasMorePages.(bool) {
 					return
 				}
 				if req.providerLimiter != nil {
-					if limiter := req.providerLimiter[provider.Name()]; limiter != nil {
+					if limiter := req.providerLimiter[provider.name]; limiter != nil {
 						_ = limiter.Wait(ctx)
 					}
 				}
 				if req.debug {
-					log.Println("sending request...", "provider:", provider.Name())
+					log.Println("sending request...", "provider:", provider.name)
 				}
 				atomic.AddUint64(&requestsMade, 1)
-				results, err := provider.Search(ctx, req.Query, page)
+				results, err := provider.search(ctx, req.Query, page)
 				if err != nil {
 					if req.debug {
-						fmt.Fprintln(os.Stderr, provider.Name(), "err:", err)
+						fmt.Fprintln(os.Stderr, provider.name, "err:", err)
 					}
-					providerHasMorePages.Store(provider.Name(), false)
+					providerHasMorePages.Store(provider.name, false)
 					return
 				}
 				if len(results) == 0 {
-					providerHasMorePages.Store(provider.Name(), false)
+					providerHasMorePages.Store(provider.name, false)
 				}
 				for i := range results {
 					select {
@@ -190,7 +209,11 @@ OUTER:
 				go queryPage(page)
 				continue
 			}
-			results[req.normalizeURL(v.URL)] = v
+			key := v.URL
+			if v.ImageURL != "" {
+				key = v.ImageURL
+			}
+			results[req.normalizeURL(key)] = v
 
 			if req.MaxResults > 0 && len(results) >= req.MaxResults {
 				break OUTER
