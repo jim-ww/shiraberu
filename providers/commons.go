@@ -74,16 +74,29 @@ type commonsPage struct {
 	Title     string `json:"title"`
 	Index     int    `json:"index"`
 	ImageInfo []struct {
-		URL         string  `json:"url"`
-		DescURL     string  `json:"descriptionurl"`
-		ThumbURL    string  `json:"thumburl"`
-		Width       int     `json:"width"`
-		Height      int     `json:"height"`
-		Duration    float64 `json:"duration"`
-		ExtMetadata map[string]struct {
-			Value string `json:"value"`
-		} `json:"extmetadata"`
+		URL         string          `json:"url"`
+		DescURL     string          `json:"descriptionurl"`
+		ThumbURL    string          `json:"thumburl"`
+		Width       int             `json:"width"`
+		Height      int             `json:"height"`
+		Duration    float64         `json:"duration"`
+		ExtMetadata commonsMetadata `json:"extmetadata"`
 	} `json:"imageinfo"`
+}
+
+// commonsMetadata maps metadata names to values. The API sends an empty
+// list instead of an empty object when a file has no metadata.
+type commonsMetadata map[string]struct {
+	Value string `json:"value"`
+}
+
+func (m *commonsMetadata) UnmarshalJSON(data []byte) error {
+	if string(data) == "[]" {
+		*m = nil
+		return nil
+	}
+	type plain commonsMetadata
+	return json.Unmarshal(data, (*plain)(m))
 }
 
 func (c *Commons) parseResponse(body []byte, page int, video bool) ([]SearchResult, error) {

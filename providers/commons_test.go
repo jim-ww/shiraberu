@@ -9,7 +9,7 @@ func TestCommonsParseResponse(t *testing.T) {
 	body := []byte(`{"query":{"pages":[
 		{"title":"File:Second.ogv","index":2,"imageinfo":[{"url":"https://upload.wikimedia.org/b.ogv?utm_source=x","descriptionurl":"https://commons.wikimedia.org/wiki/File:Second.ogv","thumburl":"https://thumb.wikimedia.org/b.jpg?utm_source=x&utm_campaign=y","width":384,"height":240,"duration":117.8,
 		 "extmetadata":{"ImageDescription":{"value":"Cats (<i>Felis catus</i>)"},"Artist":{"value":"<a href=\"//commons.wikimedia.org/wiki/User:A\">Some One</a>"},"DateTimeOriginal":{"value":"2007-05-02 10:00"}}}]},
-		{"title":"File:First.ogv","index":1,"imageinfo":[{"url":"https://upload.wikimedia.org/a.ogv","descriptionurl":"https://commons.wikimedia.org/wiki/File:First.ogv"}]}
+		{"title":"File:First.ogv","index":1,"imageinfo":[{"url":"https://upload.wikimedia.org/a.ogv","descriptionurl":"https://commons.wikimedia.org/wiki/File:First.ogv","extmetadata":[]}]}
 	]}}`)
 
 	videos, err := NewCommons(nil).parseResponse(body, 0, true)
