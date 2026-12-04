@@ -12,6 +12,7 @@ Use it as a CLI tool, a local search engine for your browser, or import it as a 
 
 - **Parallel search** across multiple providers simultaneously
 - **Built-in providers:** DuckDuckGo, Startpage, Bing, Yahoo, Brave, Reddit, SepiaSearch, Wikipedia, Yandex
+- **Image and video search:** images via Bing; videos via Bing, DuckDuckGo, SepiaSearch
 - **Deduplication** across provider results
 - **Caching** with configurable TTL and max entries
 - **Rate limiting** per provider
