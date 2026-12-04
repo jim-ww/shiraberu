@@ -4,7 +4,7 @@
 
 Query DuckDuckGo, Startpage, Bing, Brave, and more in parallel. Results are deduplicated, merged, and returned as a clean sorted list. **No API keys required** — it scrapes the engines' web interfaces directly.
 
-Use it as a CLI tool or import it as a Go library.
+Use it as a CLI tool, a local search engine for your browser, or import it as a Go library.
 
 ---
 
@@ -16,6 +16,7 @@ Use it as a CLI tool or import it as a Go library.
 - **Caching** with configurable TTL and max entries
 - **Rate limiting** per provider
 - **Flexible output:** human-readable plaintext or machine-readable JSON
+- **Browser search engine:** local web UI with OpenSearch support, JSON API, and fully customizable templates
 
 ---
 
