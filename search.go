@@ -190,8 +190,7 @@ OUTER:
 					return false
 				})
 			}
-			v.URL = req.normalizeURL(v.URL)
-			results[v.URL] = v
+			results[req.normalizeURL(v.URL)] = v
 
 			if req.MaxResults > 0 && len(results) >= req.MaxResults {
 				break OUTER
@@ -244,10 +243,11 @@ OUTER:
 // all become:
 // https://example.com
 func defaultNormalizeURL(raw string) string {
-	u, err := url.Parse(strings.ToLower(raw))
+	u, err := url.Parse(raw)
 	if err != nil {
 		return raw
 	}
+	u.Host = strings.ToLower(u.Host)
 	u.Fragment = ""
 	if strings.HasSuffix(u.Path, "/index.html") {
 		u.Path = strings.TrimSuffix(u.Path, "index.html")
