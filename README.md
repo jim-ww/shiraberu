@@ -11,9 +11,9 @@ Use it as a CLI tool, a local search engine for your browser, or import it as a 
 ## Features
 
 - **Parallel search** across multiple providers simultaneously
-- **Web search:** DuckDuckGo, Startpage, Bing, Yahoo, Brave, Reddit, Wikipedia, Yandex
-- **Image search:** Bing, Yandex, Reddit, Wikimedia Commons, Openverse, Internet Archive
-- **Video search:** Bing, DuckDuckGo, Yandex, Reddit, Wikimedia Commons, Internet Archive, SepiaSearch (PeerTube), Odysee, BitChute, Invidious, Piped
+- **Web search:** DuckDuckGo, Startpage, Bing, Yahoo, Brave, Wikipedia, Yandex; posts from Reddit, Lemmy, Gab, Minds, Tumblr, desuarchive
+- **Image search:** Bing, Yandex, Wikimedia Commons, Openverse, Internet Archive, DeviantArt, 9GAG; posts from Reddit, Lemmy, Gab, Minds, Tumblr, desuarchive
+- **Video search:** Bing, DuckDuckGo, Yandex, Wikimedia Commons, Internet Archive, SepiaSearch (PeerTube), Odysee, BitChute, Invidious, Piped, Niconico, Bilibili, Dailymotion, 9GAG; posts from Reddit, Lemmy, Gab, Minds, Tumblr
 - **Deduplication** across provider results
 - **Caching** with configurable TTL and max entries
 - **Rate limiting** per provider
@@ -44,9 +44,13 @@ Usage: shiraberu [flags] query
 
 Flags:
   -p string          comma-separated providers (default "ddg")
-                     web: ddg, startpage, bing, yahoo, brave, reddit, wikipedia, yandex
-                     images: bing, yandex, reddit, commons, openverse, archive
-                     videos: bing, ddg, yandex, reddit, commons, archive, sepiasearch, odysee, bitchute, invidious, piped
+                     web: ddg, startpage, bing, yahoo, brave, wikipedia, yandex,
+                          reddit, lemmy, gab, minds, tumblr, desuarchive
+                     images: bing, yandex, commons, openverse, archive, deviantart, 9gag,
+                             reddit, lemmy, gab, minds, tumblr, desuarchive
+                     videos: bing, ddg, yandex, commons, archive, sepiasearch, odysee, bitchute,
+                             invidious, piped, niconico, bilibili, dailymotion, 9gag,
+                             reddit, lemmy, gab, minds, tumblr
   -c string          search category: web, images or videos (default "web")
                      without -p, providers that don't support the category are skipped
   -f string          output format: plaintext or json (default "plaintext")
