@@ -59,6 +59,12 @@ type SearchProvider interface {
 	Search(ctx context.Context, query string, page int) ([]SearchResult, error)
 }
 
+// NoWebSearch is implemented by providers that only support image or video
+// search. Their Search method is never called.
+type NoWebSearch interface {
+	NoWebSearch()
+}
+
 // ImageSearcher is implemented by providers that support image search.
 type ImageSearcher interface {
 	SearchImages(ctx context.Context, query string, page int) ([]SearchResult, error)
@@ -74,7 +80,9 @@ type VideoSearcher interface {
 func SearchFuncFor(p SearchProvider, c Category) (SearchFunc, bool) {
 	switch c {
 	case "", CategoryWeb:
-		return p.Search, true
+		if _, ok := p.(NoWebSearch); !ok {
+			return p.Search, true
+		}
 	case CategoryImages:
 		if s, ok := p.(ImageSearcher); ok {
 			return s.SearchImages, true

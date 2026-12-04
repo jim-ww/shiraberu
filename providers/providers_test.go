@@ -10,3 +10,11 @@ func TestFormatDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestSupporting(t *testing.T) {
+	for _, name := range Supporting(CategoryWeb) {
+		if name == "sepiasearch" {
+			t.Fatal("sepiasearch listed as web provider")
+		}
+	}
+}

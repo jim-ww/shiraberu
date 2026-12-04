@@ -34,6 +34,8 @@ func (*sepiaSearch) Name() string {
 	return "sepiasearch"
 }
 
+func (*sepiaSearch) NoWebSearch() {}
+
 func (s *sepiaSearch) Search(ctx context.Context, query string, page int) ([]SearchResult, error) {
 	return s.SearchVideos(ctx, query, page)
 }
