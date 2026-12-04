@@ -43,6 +43,7 @@ func main() {
 	debug := flag.Bool("v", false, "verbose output")
 	fetchURL := flag.String("url", "", "fetch this URL and print its content as GitHub-flavored markdown, skipping search")
 	serveAddr := flag.String("serve", "", "serve a web UI and JSON API on this address (e.g., 127.0.0.1:7777)")
+	uiDir := flag.String("ui", "", "directory with custom web UI: search.html overrides the built-in page, all files are served under /ui/")
 	flag.Parse()
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -103,6 +104,7 @@ func main() {
 
 	if *serveAddr != "" {
 		err := serve(ctx, *serveAddr, &server{
+			uiDir:            *uiDir,
 			opts:             opts,
 			defaultProviders: *enabledProviders,
 			minResults:       *minResults,

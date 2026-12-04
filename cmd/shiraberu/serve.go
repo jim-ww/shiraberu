@@ -5,10 +5,15 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	texttemplate "text/template"
@@ -34,6 +39,8 @@ var (
 const defaultServeTimeout = 15 * time.Second
 
 type server struct {
+	uiDir            string
+	searchTmpl       *template.Template
 	opts             []shiraberu.Option
 	defaultProviders string
 	minResults       int
@@ -41,18 +48,35 @@ type server struct {
 	timeout          time.Duration
 }
 
+// searchPage is the data passed to search.html.
 type searchPage struct {
-	Query     string
-	Providers string
-	Page      int
-	Results   []providers.SearchResult
-	Error     string
-	NextURL   string
-	PrevURL   string
+	Query     string                   // current query
+	Providers string                   // providers used, comma-separated
+	Available []string                 // all provider names
+	Page      int                      // current page, starting at 0
+	Results   []providers.SearchResult // results of current page
+	Error     string                   // error message, if any
+	NextURL   string                   // link to next page, empty if none
+	PrevURL   string                   // link to previous page, empty if none
 }
 
 func serve(ctx context.Context, addr string, s *server) error {
+	s.searchTmpl = searchTmpl
+	if s.uiDir != "" {
+		custom := filepath.Join(s.uiDir, "search.html")
+		if _, err := os.Stat(custom); err == nil {
+			tmpl, err := template.ParseFiles(custom)
+			if err != nil {
+				return fmt.Errorf("parse custom template: %w", err)
+			}
+			s.searchTmpl = tmpl
+		}
+	}
+
 	mux := http.NewServeMux()
+	if s.uiDir != "" {
+		mux.Handle("GET /ui/", http.StripPrefix("/ui/", http.FileServer(http.Dir(s.uiDir))))
+	}
 	mux.HandleFunc("GET /{$}", s.handleSearch)
 	mux.HandleFunc("GET /search", s.handleSearch)
 	mux.HandleFunc("GET /opensearch.xml", s.handleOpenSearch)
@@ -70,8 +94,12 @@ func serve(ctx context.Context, addr string, s *server) error {
 		_ = srv.Shutdown(shutdownCtx)
 	}()
 
-	log.Printf("listening on http://%s", addr)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	log.Printf("listening on http://%s", ln.Addr())
+	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
@@ -88,7 +116,9 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	page = max(page, 0)
 	asJSON := q.Get("f") == "json"
 
-	data := searchPage{Query: query, Providers: providersParam, Page: page}
+	available := providers.All()
+	slices.Sort(available)
+	data := searchPage{Query: query, Providers: providersParam, Available: available, Page: page}
 
 	if query == "" {
 		if asJSON {
@@ -153,7 +183,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) renderHTML(w http.ResponseWriter, data searchPage) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := searchTmpl.Execute(w, data); err != nil {
+	if err := s.searchTmpl.Execute(w, data); err != nil {
 		log.Println("render search page:", err)
 	}
 }

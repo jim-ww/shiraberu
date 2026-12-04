@@ -56,6 +56,7 @@ Flags:
   -emit string       fields to show: title, desc, url (plaintext only) (default "url")
   -url string        fetch this URL and print its content as GitHub-flavored markdown, skipping search
   -serve string      serve a web UI and JSON API on this address (e.g. 127.0.0.1:7777)
+  -ui string         directory with custom web UI (see below)
   -v                 verbose output
 ```
 
@@ -80,6 +81,32 @@ shiraberu -serve 127.0.0.1:7777 -p ddg,brave
 ```
 
 Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `p` (providers), `page`, `f=json`.
+
+#### Custom UI
+
+Point `-ui` at a directory to replace the built-in page:
+
+```bash
+shiraberu -serve 127.0.0.1:7777 -ui ~/.config/shiraberu/ui
+```
+
+- `search.html` in that directory replaces the built-in page. It is a Go [`html/template`](https://pkg.go.dev/html/template); start from [the built-in one](cmd/shiraberu/templates/search.html).
+- Every file in the directory is served under `/ui/` (e.g. `/ui/style.css`).
+
+Template data:
+
+| Field        | Description                                              |
+|--------------|----------------------------------------------------------|
+| `.Query`     | current query                                            |
+| `.Providers` | providers used, comma-separated                          |
+| `.Available` | all provider names                                       |
+| `.Page`      | current page, starting at 0                              |
+| `.Results`   | results, each with `.Title`, `.URL`, `.Description`, `.Provider`, `.Page`, `.Position` |
+| `.Error`     | error message, if any                                    |
+| `.NextURL`   | link to next page, empty if none                         |
+| `.PrevURL`   | link to previous page, empty if none                     |
+
+For a fully custom frontend, use the JSON API (`/search?q=...&f=json`) instead.
 
 Fetch a page and print it as GitHub-flavored markdown:
 
