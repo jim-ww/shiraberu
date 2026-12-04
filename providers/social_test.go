@@ -41,3 +41,18 @@ func TestTruncate(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLText(t *testing.T) {
+	tests := map[string]string{
+		"<p>one</p><p>two</p>":     "one two",
+		"a<br>b<br/>c<BR />d":      "a b c d",
+		"<i>Felis</i> catus":       "Felis catus",
+		"Cats &amp; dogs":          "Cats & dogs",
+		"<ul><li>x</li><li>y</li>": "x y",
+	}
+	for in, want := range tests {
+		if got := htmlText(in); got != want {
+			t.Errorf("htmlText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
