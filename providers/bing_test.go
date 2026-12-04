@@ -65,3 +65,15 @@ func TestBingParseVideoResults(t *testing.T) {
 		t.Fatalf("got %+v\nwant %+v", results[0], want)
 	}
 }
+
+func TestBingImageTitleFallback(t *testing.T) {
+	const page = `<a class="iusc" m="{&quot;purl&quot;:&quot;https://example.com/p&quot;,&quot;murl&quot;:&quot;https://example.com/img/Funny-Cat-Memes-6.png?x=1&quot;,&quot;t&quot;:&quot;&quot;}"></a>`
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := NewBing(nil).parseImageResults(doc, 0)
+	if len(results) != 1 || results[0].Title != "Funny-Cat-Memes-6" {
+		t.Fatalf("got %+v, want title from file name", results)
+	}
+}

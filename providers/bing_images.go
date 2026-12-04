@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 
@@ -61,8 +62,15 @@ func (b *Bing) parseImageResults(doc *goquery.Document, page int) []SearchResult
 			return
 		}
 
+		title := strings.TrimSpace(m.Title)
+		if title == "" {
+			title = strings.TrimSpace(m.Desc)
+		}
+		if title == "" {
+			title = imageFileName(m.ImageURL)
+		}
 		result := SearchResult{
-			Title:     strings.TrimSpace(m.Title),
+			Title:     title,
 			URL:       m.PageURL,
 			ImageURL:  m.ImageURL,
 			Thumbnail: m.Thumbnail,
@@ -83,4 +91,18 @@ func (b *Bing) parseImageResults(doc *goquery.Document, page int) []SearchResult
 		results = append(results, result)
 	})
 	return results
+}
+
+// imageFileName returns the file name of an image URL without its extension.
+func imageFileName(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	name := path.Base(u.Path)
+	name = strings.TrimSuffix(name, path.Ext(name))
+	if name == "." || name == "/" {
+		return ""
+	}
+	return name
 }
