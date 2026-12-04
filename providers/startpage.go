@@ -114,6 +114,11 @@ func (s *startpage) Search(ctx context.Context, query string, page int) ([]Searc
 		return nil, ErrCaptcha
 	}
 
+	// Anubis proof-of-work challenge page
+	if strings.Contains(bodyStr, "Anubis") || strings.Contains(bodyStr, "Verifying your request") {
+		return nil, ErrRequestBlocked
+	}
+
 	results, err := s.parseJSONResults(bodyStr, page)
 	if err == nil && len(results) > 0 {
 		return results, nil
@@ -358,7 +363,8 @@ func (s *startpage) parseHTMLResults(body string) ([]SearchResult, error) {
 	})
 
 	if len(results) == 0 {
-		return nil, nil
+		// neither results nor the no-results marker: unrecognized page
+		return nil, ErrMalformedResponse
 	}
 	return results, nil
 }
