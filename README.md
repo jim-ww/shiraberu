@@ -43,6 +43,8 @@ Usage: shiraberu [flags] query
 Flags:
   -p string          comma-separated providers (default "ddg")
                      available: ddg, startpage, bing, yahoo, brave, reddit, sepiasearch, wikipedia, yandex
+  -c string          search category: web, images or videos (default "web")
+                     without -p, providers that don't support the category are skipped
   -f string          output format: plaintext or json (default "plaintext")
   -max int           maximum results to return (0 = unlimited)
   -min int           minimum results before stopping requests (0 = unlimited)
@@ -54,7 +56,7 @@ Flags:
   -t duration        request timeout
   -separator string        result separator (default "\n")
   -field-separator string  field separator within a result (default "|")
-  -emit string       fields to show: title, desc, url (plaintext only) (default "url")
+  -emit string       fields to show: title, desc, url, image, thumbnail (plaintext only) (default "url")
   -url string        fetch this URL and print its content as GitHub-flavored markdown, skipping search
   -serve string      serve a web UI and JSON API on this address (e.g. 127.0.0.1:7777)
   -ui string         directory with custom web UI (see below)
@@ -81,7 +83,7 @@ Run as a local search engine for your browser:
 shiraberu -serve 127.0.0.1:7777 -p ddg,brave
 ```
 
-Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `p` (providers), `page`, `f=json`.
+Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `c` (category), `p` (providers), `page`, `f=json`.
 
 #### Custom UI
 
@@ -99,10 +101,12 @@ Template data:
 | Field        | Description                                              |
 |--------------|----------------------------------------------------------|
 | `.Query`     | current query                                            |
+| `.Category`  | current category: `web`, `images` or `videos`            |
+| `.Tabs`      | links to the query in each category, each with `.Name`, `.URL`, `.Active` |
 | `.Providers` | providers used, comma-separated                          |
-| `.Available` | all provider names                                       |
+| `.Available` | provider names supporting current category               |
 | `.Page`      | current page, starting at 0                              |
-| `.Results`   | results, each with `.Title`, `.URL`, `.Description`, `.Provider`, `.Page`, `.Position` |
+| `.Results`   | results, each with `.Title`, `.URL`, `.Description`, `.Provider`, `.Page`, `.Position`; images and videos also have `.Thumbnail`, images `.ImageURL`, `.Width`, `.Height`, videos `.Duration`, `.Author`, `.Published` |
 | `.Error`     | error message, if any                                    |
 | `.NextURL`   | link to next page, empty if none                         |
 | `.PrevURL`   | link to previous page, empty if none                     |

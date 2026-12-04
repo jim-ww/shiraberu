@@ -28,6 +28,14 @@ func formatResults(results []providers.SearchResult, emitFields, fieldsSep, entr
 			parts = append(parts, result.URL)
 		}
 
+		if strings.Contains(emitFields, "image") && result.ImageURL != "" {
+			parts = append(parts, result.ImageURL)
+		}
+
+		if strings.Contains(emitFields, "thumbnail") && result.Thumbnail != "" {
+			parts = append(parts, result.Thumbnail)
+		}
+
 		if len(parts) > 0 {
 			output.WriteString(strings.Join(parts, fieldsSep))
 		}

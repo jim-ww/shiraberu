@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	texttemplate "text/template"
@@ -39,26 +38,37 @@ var (
 const defaultServeTimeout = 15 * time.Second
 
 type server struct {
-	uiDir            string
-	searchTmpl       *template.Template
-	opts             []shiraberu.Option
-	defaultProviders string
-	minResults       int
-	maxResults       int
-	timeout          time.Duration
+	uiDir             string
+	searchTmpl        *template.Template
+	opts              []shiraberu.Option
+	defaultProviders  string
+	providersExplicit bool
+	minResults        int
+	maxResults        int
+	timeout           time.Duration
 }
 
 // searchPage is the data passed to search.html.
 type searchPage struct {
 	Query     string                   // current query
+	Category  string                   // current category: web, images or videos
+	Tabs      []tab                    // links to the same query in each category
 	Providers string                   // providers used, comma-separated
-	Available []string                 // all provider names
+	Available []string                 // provider names supporting current category
 	Page      int                      // current page, starting at 0
 	Results   []providers.SearchResult // results of current page
 	Error     string                   // error message, if any
 	NextURL   string                   // link to next page, empty if none
 	PrevURL   string                   // link to previous page, empty if none
 }
+
+type tab struct {
+	Name   string
+	URL    string
+	Active bool
+}
+
+var categories = []providers.Category{providers.CategoryWeb, providers.CategoryImages, providers.CategoryVideos}
 
 func serve(ctx context.Context, addr string, s *server) error {
 	s.searchTmpl = searchTmpl
@@ -108,34 +118,57 @@ func serve(ctx context.Context, addr string, s *server) error {
 func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	query := strings.TrimSpace(q.Get("q"))
-	providersParam := q.Get("p")
-	if providersParam == "" {
-		providersParam = s.defaultProviders
-	}
 	page, _ := strconv.Atoi(q.Get("page"))
 	page = max(page, 0)
 	asJSON := q.Get("f") == "json"
 
-	available := providers.All()
-	slices.Sort(available)
-	data := searchPage{Query: query, Providers: providersParam, Available: available, Page: page}
+	fail := func(data searchPage, err error) {
+		if asJSON {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		data.Error = err.Error()
+		s.renderHTML(w, data)
+	}
+
+	cat, err := parseCategory(q.Get("c"))
+	if err != nil {
+		fail(searchPage{Query: query}, err)
+		return
+	}
+
+	data := searchPage{
+		Query:     query,
+		Category:  string(cat),
+		Available: providers.Supporting(cat),
+		Page:      page,
+	}
+	for _, c := range categories {
+		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0), Active: c == cat})
+	}
+
+	providersParam := q.Get("p")
+	explicit := providersParam != "" || s.providersExplicit
+	if providersParam == "" {
+		providersParam = s.defaultProviders
+	}
+	providersList, err := resolveProviders(providersParam, explicit, cat)
+	if err != nil {
+		data.Providers = providersParam
+		fail(data, err)
+		return
+	}
+	names := make([]string, len(providersList))
+	for i, p := range providersList {
+		names[i] = p.Name()
+	}
+	data.Providers = strings.Join(names, ",")
 
 	if query == "" {
 		if asJSON {
 			http.Error(w, "query cannot be empty", http.StatusBadRequest)
 			return
 		}
-		s.renderHTML(w, data)
-		return
-	}
-
-	providersList, err := parseProviders(providersParam)
-	if err != nil {
-		if asJSON {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		data.Error = err.Error()
 		s.renderHTML(w, data)
 		return
 	}
@@ -152,9 +185,14 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		MinResults:    s.minResults,
 		MaxResults:    s.maxResults,
 		StartFromPage: page,
+		Category:      cat,
 	}
 	opts := append(append([]shiraberu.Option{}, s.opts...), shiraberu.WithProviders(providersList...))
 	resp, err := shiraberu.Search(ctx, req, opts...)
+	if errors.Is(err, shiraberu.ErrUnsupportedCategory) {
+		fail(data, err)
+		return
+	}
 	if err != nil && len(resp.Results) == 0 {
 		data.Error = err.Error()
 	}
@@ -173,10 +211,10 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		data.Error = "no results found"
 	}
 	if len(resp.Results) > 0 {
-		data.NextURL = pageURL(query, q.Get("p"), page+1)
+		data.NextURL = pageURL(query, q.Get("p"), cat, page+1)
 	}
 	if page > 0 {
-		data.PrevURL = pageURL(query, q.Get("p"), page-1)
+		data.PrevURL = pageURL(query, q.Get("p"), cat, page-1)
 	}
 	s.renderHTML(w, data)
 }
@@ -195,10 +233,13 @@ func (s *server) handleOpenSearch(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func pageURL(query, providersParam string, page int) string {
+func pageURL(query, providersParam string, cat providers.Category, page int) string {
 	v := url.Values{"q": {query}}
 	if providersParam != "" {
 		v.Set("p", providersParam)
+	}
+	if cat != providers.CategoryWeb {
+		v.Set("c", string(cat))
 	}
 	if page > 0 {
 		v.Set("page", strconv.Itoa(page))

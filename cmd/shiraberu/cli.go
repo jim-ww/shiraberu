@@ -33,7 +33,7 @@ func main() {
 	startFromPage := flag.Int("page", 0, "starting page number")
 	timeout := flag.Duration("t", 0, "request timeout (e.g., 30s)")
 	format := flag.String("f", "plaintext", "output format (e.g., plaintext/json)")
-	emitFields := flag.String("emit", "url", "fields to emit (title,desc,url). only works with plaintext format")
+	emitFields := flag.String("emit", "url", "fields to emit (title,desc,url,image,thumbnail). only works with plaintext format")
 	entriesSep := flag.String("separator", "\n", "result entry separator")
 	fieldsSep := flag.String("field-separator", "|", "entry fields separator")
 	enableCache := flag.Bool("C", true, "enable caching")
@@ -42,6 +42,7 @@ func main() {
 	cacheMaxEntries := flag.Int("max-cache", 1000, "maximum cache entries")
 	debug := flag.Bool("v", false, "verbose output")
 	fetchURL := flag.String("url", "", "fetch this URL and print its content as GitHub-flavored markdown, skipping search")
+	category := flag.String("c", "web", "search category: web, images or videos")
 	serveAddr := flag.String("serve", "", "serve a web UI and JSON API on this address (e.g., 127.0.0.1:7777)")
 	uiDir := flag.String("ui", "", "directory with custom web UI: search.html overrides the built-in page, all files are served under /ui/")
 	flag.Parse()
@@ -82,7 +83,13 @@ func main() {
 		opts = append(opts, shiraberu.WithCache(cache))
 	}
 
-	providersList, err := parseProviders(*enabledProviders)
+	cat, err := parseCategory(*category)
+	if err != nil {
+		log.Fatal(err)
+	}
+	providersExplicit := false
+	flag.Visit(func(f *flag.Flag) { providersExplicit = providersExplicit || f.Name == "p" })
+	providersList, err := resolveProviders(*enabledProviders, providersExplicit, cat)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -104,12 +111,13 @@ func main() {
 
 	if *serveAddr != "" {
 		err := serve(ctx, *serveAddr, &server{
-			uiDir:            *uiDir,
-			opts:             opts,
-			defaultProviders: *enabledProviders,
-			minResults:       *minResults,
-			maxResults:       *maxResults,
-			timeout:          *timeout,
+			uiDir:             *uiDir,
+			opts:              opts,
+			defaultProviders:  *enabledProviders,
+			providersExplicit: providersExplicit,
+			minResults:        *minResults,
+			maxResults:        *maxResults,
+			timeout:           *timeout,
 		})
 		if err != nil {
 			log.Print(err)
@@ -128,6 +136,7 @@ func main() {
 		MinResults:    *minResults,
 		MaxResults:    *maxResults,
 		StartFromPage: *startFromPage,
+		Category:      cat,
 	}
 
 	results, err := shiraberu.Search(ctx, req, opts...)
@@ -175,4 +184,38 @@ func parseProviders(list string) ([]providers.SearchProvider, error) {
 		return nil, errors.New("no providers set")
 	}
 	return providersList, nil
+}
+
+func parseCategory(s string) (providers.Category, error) {
+	switch c := providers.Category(s); c {
+	case "", providers.CategoryWeb:
+		return providers.CategoryWeb, nil
+	case providers.CategoryImages, providers.CategoryVideos:
+		return c, nil
+	}
+	return "", fmt.Errorf("unknown category: %s", s)
+}
+
+// resolveProviders parses a comma-separated provider list. Unless the list was
+// set explicitly, providers that don't support the category are dropped, and if
+// none are left, all providers supporting it are used.
+func resolveProviders(list string, explicit bool, c providers.Category) ([]providers.SearchProvider, error) {
+	ps, err := parseProviders(list)
+	if err != nil || explicit {
+		return ps, err
+	}
+	supported := []providers.SearchProvider{}
+	for _, p := range ps {
+		if _, ok := providers.SearchFuncFor(p, c); ok {
+			supported = append(supported, p)
+		}
+	}
+	if len(supported) == 0 {
+		all := providers.Supporting(c)
+		if len(all) == 0 {
+			return nil, fmt.Errorf("%w: %s", shiraberu.ErrUnsupportedCategory, c)
+		}
+		return parseProviders(strings.Join(all, ","))
+	}
+	return supported, nil
 }
