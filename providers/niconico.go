@@ -93,4 +93,3 @@ func (n *Niconico) parseResponse(body []byte, page int) ([]SearchResult, error) 
 	}
 	return results, nil
 }
-
