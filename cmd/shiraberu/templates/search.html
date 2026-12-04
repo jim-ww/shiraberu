@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Query}}{{.Query}} · {{end}}shiraberu</title>
+<link rel="search" type="application/opensearchdescription+xml" title="shiraberu" href="/opensearch.xml">
+<style>
+:root { --bg: #fff; --fg: #1a1a1a; --muted: #666; --link: #1a0dab; --url: #0a7a3a; --border: #ddd; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161616; --fg: #e4e4e4; --muted: #999; --link: #8ab4f8; --url: #7fc99a; --border: #333; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+form { display: flex; gap: 8px; margin-bottom: 24px; }
+input[type=search] { flex: 1; min-width: 0; padding: 8px 12px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
+input[name=p] { width: 9em; padding: 8px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
+button { padding: 8px 14px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.result { margin-bottom: 22px; }
+.result a { color: var(--link); font-size: 1.1em; text-decoration: none; }
+.result a:hover { text-decoration: underline; }
+.url { color: var(--url); font-size: .85em; word-break: break-all; }
+.desc { margin: 2px 0 0; }
+.provider { color: var(--muted); font-size: .8em; }
+.error { color: var(--muted); }
+nav { display: flex; justify-content: space-between; margin-top: 32px; }
+nav a { color: var(--link); }
+</style>
+</head>
+<body>
+<main>
+<form action="/search" method="get">
+  <input type="search" name="q" value="{{.Query}}" placeholder="search" autofocus>
+  <input type="text" name="p" value="{{.Providers}}" title="providers" aria-label="providers">
+  <button type="submit">調べる</button>
+</form>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{range .Results}}
+<div class="result">
+  <a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a>
+  <div class="url">{{.URL}} <span class="provider">· {{.Provider}}</span></div>
+  {{if .Description}}<p class="desc">{{.Description}}</p>{{end}}
+</div>
+{{end}}
+{{if or .PrevURL .NextURL}}
+<nav>
+  <span>{{if .PrevURL}}<a href="{{.PrevURL}}">← prev</a>{{end}}</span>
+  <span>{{if .NextURL}}<a href="{{.NextURL}}">next →</a>{{end}}</span>
+</nav>
+{{end}}
+</main>
+</body>
+</html>

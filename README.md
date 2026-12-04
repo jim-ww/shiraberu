@@ -55,6 +55,7 @@ Flags:
   -field-separator string  field separator within a result (default "|")
   -emit string       fields to show: title, desc, url (plaintext only) (default "url")
   -url string        fetch this URL and print its content as GitHub-flavored markdown, skipping search
+  -serve string      serve a web UI and JSON API on this address (e.g. 127.0.0.1:7777)
   -v                 verbose output
 ```
 
@@ -71,6 +72,14 @@ Throttle to 1 req/sec, show only title and URL:
 ```bash
 shiraberu -p ddg -r 1s -emit title,url -field-separator " -> " "learn go"
 ```
+
+Run as a local search engine for your browser:
+
+```bash
+shiraberu -serve 127.0.0.1:7777 -p ddg,brave
+```
+
+Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `p` (providers), `page`, `f=json`.
 
 Fetch a page and print it as GitHub-flavored markdown:
 

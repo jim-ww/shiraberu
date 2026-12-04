@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jim-ww/shiraberu"
@@ -40,11 +42,12 @@ func main() {
 	cacheMaxEntries := flag.Int("max-cache", 1000, "maximum cache entries")
 	debug := flag.Bool("v", false, "verbose output")
 	fetchURL := flag.String("url", "", "fetch this URL and print its content as GitHub-flavored markdown, skipping search")
+	serveAddr := flag.String("serve", "", "serve a web UI and JSON API on this address (e.g., 127.0.0.1:7777)")
 	flag.Parse()
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if *timeout > 0 {
+	if *timeout > 0 && *serveAddr == "" {
 		var stop func()
 		ctx, stop = context.WithDeadline(ctx, time.Now().Add(*timeout))
 		defer stop()
@@ -58,11 +61,6 @@ func main() {
 		fmt.Print(markdown)
 		os.Exit(0)
 	}
-
-	if len(flag.Args()) == 0 {
-		log.Fatal("query cannot be empty")
-	}
-	query := strings.Join(flag.Args(), " ")
 
 	opts := []shiraberu.Option{}
 
@@ -83,27 +81,45 @@ func main() {
 		opts = append(opts, shiraberu.WithCache(cache))
 	}
 
-	providersList := []providers.SearchProvider{}
-	for str := range strings.SplitSeq(*enabledProviders, ",") {
-		provider, valid := providers.GetProviderFromString(str)
-		if valid {
-			providersList = append(providersList, provider)
-		} else {
-			log.Fatalf("unknown provider: %s", str)
-		}
+	providersList, err := parseProviders(*enabledProviders)
+	if err != nil {
+		log.Fatal(err)
 	}
-	if len(providersList) == 0 {
-		log.Fatal("no providers set, check if -providers format is correct")
-	}
-	opts = append(opts, shiraberu.WithProviders(providersList...))
 
 	if *rateLimit > 0 {
-		ratelimiters := map[string]*rate.Limiter{}
+		names := []string{}
 		for _, provider := range providersList {
-			ratelimiters[provider.Name()] = rate.NewLimiter(rate.Every(*rateLimit), 1)
+			names = append(names, provider.Name())
+		}
+		if *serveAddr != "" {
+			names = providers.All()
+		}
+		ratelimiters := map[string]*rate.Limiter{}
+		for _, name := range names {
+			ratelimiters[name] = rate.NewLimiter(rate.Every(*rateLimit), 1)
 		}
 		opts = append(opts, shiraberu.WithRatelimiters(ratelimiters))
 	}
+
+	if *serveAddr != "" {
+		err := serve(ctx, *serveAddr, &server{
+			opts:             opts,
+			defaultProviders: *enabledProviders,
+			minResults:       *minResults,
+			maxResults:       *maxResults,
+			timeout:          *timeout,
+		})
+		if err != nil {
+			log.Print(err)
+		}
+		return
+	}
+
+	if len(flag.Args()) == 0 {
+		log.Fatal("query cannot be empty")
+	}
+	query := strings.Join(flag.Args(), " ")
+	opts = append(opts, shiraberu.WithProviders(providersList...))
 
 	req := shiraberu.SearchRequest{
 		Query:         query,
@@ -138,4 +154,23 @@ func main() {
 	default:
 		fmt.Print(formatResults(results.Results, *emitFields, *fieldsSep, *entriesSep))
 	}
+}
+
+func parseProviders(list string) ([]providers.SearchProvider, error) {
+	providersList := []providers.SearchProvider{}
+	for str := range strings.SplitSeq(list, ",") {
+		str = strings.TrimSpace(str)
+		if str == "" {
+			continue
+		}
+		provider, valid := providers.GetProviderFromString(str)
+		if !valid {
+			return nil, fmt.Errorf("unknown provider: %s", str)
+		}
+		providersList = append(providersList, provider)
+	}
+	if len(providersList) == 0 {
+		return nil, errors.New("no providers set")
+	}
+	return providersList, nil
 }
