@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -49,6 +50,10 @@ func (b *Bilibili) SearchVideos(ctx context.Context, query string, page int) ([]
 }
 
 func (b *Bilibili) parseResponse(body []byte, page int) ([]SearchResult, error) {
+	// risk control sometimes serves an HTML page instead of a JSON error
+	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("<")) {
+		return nil, ErrRequestBlocked
+	}
 	var resp struct {
 		Code int `json:"code"`
 		Data struct {

@@ -30,4 +30,7 @@ func TestBilibiliParseResponse(t *testing.T) {
 	if _, err := NewBilibili(nil).parseResponse([]byte(`{"code":-412,"message":"request was banned"}`), 0); !errors.Is(err, ErrRequestBlocked) {
 		t.Fatalf("got err %v, want ErrRequestBlocked", err)
 	}
+	if _, err := NewBilibili(nil).parseResponse([]byte("\n<!DOCTYPE html><html></html>"), 0); !errors.Is(err, ErrRequestBlocked) {
+		t.Fatalf("HTML page: got err %v, want ErrRequestBlocked", err)
+	}
 }
