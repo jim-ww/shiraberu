@@ -146,6 +146,7 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 					if req.debug {
 						fmt.Fprintln(os.Stderr, provider.Name(), "err:", err)
 					}
+					providerHasMorePages.Store(provider.Name(), false)
 					return
 				}
 				if len(results) == 0 {
@@ -177,18 +178,17 @@ OUTER:
 		case v, ok := <-resultsChan:
 			if !ok {
 				resp.HasMore = false
-				if len(results) >= req.MinResults {
+				providerHasMorePages.Range(func(_, value any) bool {
+					resp.HasMore = value.(bool)
+					return !resp.HasMore
+				})
+				if !resp.HasMore || len(results) >= req.MinResults {
 					break OUTER
 				}
 				resultsChan = make(chan providers.SearchResult)
 				page++
-				// if at least one provider has more pages, we query another page
-				providerHasMorePages.Range(func(key, value any) bool {
-					if hasMorePages := value.(bool); hasMorePages {
-						go queryPage(page)
-					}
-					return false
-				})
+				go queryPage(page)
+				continue
 			}
 			results[req.normalizeURL(v.URL)] = v
 
@@ -201,7 +201,7 @@ OUTER:
 		}
 	}
 
-	resp.RequestsMade = requestsMade
+	resp.RequestsMade = atomic.LoadUint64(&requestsMade)
 	resp.Results = slices.SortedStableFunc(maps.Values(results), func(a, b providers.SearchResult) int {
 		if a.Page < b.Page {
 			return -1
