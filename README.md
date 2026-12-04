@@ -11,8 +11,9 @@ Use it as a CLI tool, a local search engine for your browser, or import it as a 
 ## Features
 
 - **Parallel search** across multiple providers simultaneously
-- **Built-in providers:** DuckDuckGo, Startpage, Bing, Yahoo, Brave, Reddit, SepiaSearch, Wikipedia, Yandex
-- **Image and video search:** images via Bing; videos via Bing, DuckDuckGo, SepiaSearch
+- **Web search:** DuckDuckGo, Startpage, Bing, Yahoo, Brave, Reddit, Wikipedia, Yandex
+- **Image search:** Bing, Yandex, Reddit, Wikimedia Commons, Openverse, Internet Archive
+- **Video search:** Bing, DuckDuckGo, Yandex, Reddit, Wikimedia Commons, Internet Archive, SepiaSearch (PeerTube), Odysee, BitChute, Invidious, Piped
 - **Deduplication** across provider results
 - **Caching** with configurable TTL and max entries
 - **Rate limiting** per provider
@@ -43,7 +44,9 @@ Usage: shiraberu [flags] query
 
 Flags:
   -p string          comma-separated providers (default "ddg")
-                     available: ddg, startpage, bing, yahoo, brave, reddit, sepiasearch, wikipedia, yandex
+                     web: ddg, startpage, bing, yahoo, brave, reddit, wikipedia, yandex
+                     images: bing, yandex, reddit, commons, openverse, archive
+                     videos: bing, ddg, yandex, reddit, commons, archive, sepiasearch, odysee, bitchute, invidious, piped
   -c string          search category: web, images or videos (default "web")
                      without -p, providers that don't support the category are skipped
   -f string          output format: plaintext or json (default "plaintext")
