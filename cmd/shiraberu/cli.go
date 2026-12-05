@@ -20,6 +20,23 @@ import (
 	"golang.org/x/time/rate"
 )
 
+const defaultServeAddr = "127.0.0.1:7777"
+
+// withServeDefault inserts defaultServeAddr after a -serve flag that has no value.
+func withServeDefault(args []string) []string {
+	out := make([]string, 0, len(args)+1)
+	for i, a := range args {
+		if a == "--" {
+			return append(out, args[i:]...)
+		}
+		out = append(out, a)
+		if (a == "-serve" || a == "--serve") && (i+1 == len(args) || strings.HasPrefix(args[i+1], "-")) {
+			out = append(out, defaultServeAddr)
+		}
+	}
+	return out
+}
+
 func main() {
 	flag.Usage = func() {
 		fmt.Println("Usage: shiraberu [flags] query")
@@ -43,9 +60,9 @@ func main() {
 	debug := flag.Bool("v", false, "verbose output")
 	fetchURL := flag.String("url", "", "fetch this URL and print its content as GitHub-flavored markdown, skipping search")
 	category := flag.String("c", "web", "search category: web, images or videos")
-	serveAddr := flag.String("serve", "", "serve a web UI and JSON API on this address (e.g., 127.0.0.1:7777)")
+	serveAddr := flag.String("serve", "", "serve a web UI and JSON API on this address (default "+defaultServeAddr+" if given without a value)")
 	uiDir := flag.String("ui", "", "directory with custom web UI: search.html overrides the built-in page, all files are served under /ui/")
-	flag.Parse()
+	_ = flag.CommandLine.Parse(withServeDefault(os.Args[1:]))
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
