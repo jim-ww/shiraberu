@@ -278,7 +278,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	s.renderHTML(w, data)
 }
 
-// viewGrid reports whether results should be shown as a grid. The view
+// viewGrid reports whether results should be shown as a grid, the default. The view
 // parameter, if given, is remembered in a cookie for later pages.
 func viewGrid(w http.ResponseWriter, r *http.Request) bool {
 	view := r.URL.Query().Get("view")
@@ -290,7 +290,7 @@ func viewGrid(w http.ResponseWriter, r *http.Request) bool {
 			view = c.Value
 		}
 	}
-	return view == "grid"
+	return view != "list"
 }
 
 // resultItem is the data passed to the "result" block of search.html.
