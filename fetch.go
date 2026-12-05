@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/PuerkitoBio/goquery"
 
@@ -51,8 +52,9 @@ func FetchURLAsMarkdown(ctx context.Context, client *providers.HTTPClient, url s
 	return markdown, nil
 }
 
-// mainContent returns the HTML of the page's main element without navigation
-// and sidebars, or the body without those and page headers and footers.
+// mainContent returns the HTML of the page's main element, or the body without
+// page headers and footers, stripped of navigation, sidebars, forms, hidden
+// elements and long lists of bare links.
 func mainContent(page []byte) (string, error) {
 	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(page))
 	if err != nil {
@@ -64,6 +66,19 @@ func mainContent(page []byte) (string, error) {
 		// headers and footers inside main content usually hold its title and byline
 		sel.Find("header, footer, [role=banner], [role=contentinfo]").Remove()
 	}
-	sel.Find("nav, aside, [role=navigation]").Remove()
+	sel.Find(`nav, aside, form, button, select, dialog, svg, [role=navigation], [role=menu], [role=dialog], [hidden], [aria-hidden=true]`).Remove()
+	// long lists of bare links are menus, language pickers and the like
+	sel.Find("ul, ol").Each(func(_ int, list *goquery.Selection) {
+		items := list.ChildrenFiltered("li")
+		if items.Length() < 8 {
+			return
+		}
+		bare := items.FilterFunction(func(_ int, li *goquery.Selection) bool {
+			return strings.TrimSpace(li.Text()) == strings.TrimSpace(li.Find("a").Text())
+		})
+		if bare.Length() == items.Length() {
+			list.Remove()
+		}
+	})
 	return goquery.OuterHtml(sel)
 }

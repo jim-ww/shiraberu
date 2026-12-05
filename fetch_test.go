@@ -17,6 +17,12 @@ func TestMainContent(t *testing.T) {
 			drop: []string{"menu", "side", "foot"},
 		},
 		{
+			name: "link lists and hidden elements",
+			page: `<main><p>text</p><ul>` + strings.Repeat(`<li><a href="/x">lang</a></li>`, 10) + `</ul><ul><li><a href="/a">see also</a></li></ul><div hidden>secret</div><button>menu</button></main>`,
+			want: []string{"text", "see also"},
+			drop: []string{"lang", "secret", "menu"},
+		},
+		{
 			name: "body fallback",
 			page: `<body><header>top</header><p>text</p><footer>foot</footer></body>`,
 			want: []string{"text"},
