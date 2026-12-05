@@ -35,6 +35,8 @@ header { position: relative; padding: 10px 12px 0; border-bottom: 1px solid var(
 main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{end}}; display: flex; flex-direction: column; }
 /* rendered after the streamed results, shown above them */
 main > .error, main > .status, main > .failed { order: -1; }
+.empty { color: var(--fg); font-size: 15px; }
+.empty span + span::before { content: "· "; color: var(--muted); }
 .loading { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .failed { color: var(--muted); font-size: 13px; margin: -8px 0 12px; padding: 0; list-style: none; }
@@ -129,7 +131,8 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 </div>
 <style>.loading { display: none; }</style>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-{{if .Results}}<p class="status">{{len .Results}} results from {{.Providers}} in {{.Elapsed}}</p>{{end}}
+{{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}</p>
+{{else if and .Query (not .Error)}}<p class="status empty">No results for “{{.Query}}”. Try: {{with .AllURL}}<span><a href="{{.}}">all providers</a></span>{{end}}{{range .Tabs}}{{if not .Active}} <span><a href="{{.URL}}">{{.Name}}</a></span>{{end}}{{end}}</p>{{end}}
 {{if .Failed}}<ul class="failed">{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b> failed: {{$err}}</li>{{end}}</ul>{{end}}
 {{if or .PrevURL .NextURL}}
 <nav class="pages">

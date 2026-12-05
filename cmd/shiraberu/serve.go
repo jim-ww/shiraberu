@@ -73,6 +73,7 @@ type searchPage struct {
 	Elapsed   string                   // search duration, e.g. "0.84s"
 	NextURL   string                   // link to next page, empty if none
 	Pages     []pageLink               // links to nearby pages, including the current one
+	AllURL    string                   // link to the query with all providers of the category, empty if already used
 	PrevURL   string                   // link to previous page, empty if none
 }
 
@@ -234,8 +235,8 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data.Results = resp.Results
-	if len(resp.Results) == 0 && data.Error == "" {
-		data.Error = "no results found"
+	if len(providersList) < len(data.Available) {
+		data.AllURL = pageURL(query, strings.Join(data.Available, ","), cat, 0)
 	}
 	if len(resp.Results) > 0 {
 		data.NextURL = pageURL(query, strings.Join(q["p"], ","), cat, page+1)
