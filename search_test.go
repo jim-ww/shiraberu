@@ -131,3 +131,19 @@ func TestSearchUnsupportedCategory(t *testing.T) {
 		t.Fatalf("got err %v, want ErrUnsupportedCategory", err)
 	}
 }
+
+func TestSearchOnResultCalledOncePerUniqueResult(t *testing.T) {
+	var got []string
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	resp, err := Search(ctx, SearchRequest{Query: "q"},
+		WithProviders(fakeProvider{name: "a", pages: 1, perPage: 3}, fakeProvider{name: "a", pages: 1, perPage: 3}),
+		WithOnResult(func(r providers.SearchResult) { got = append(got, r.URL) }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || len(resp.Results) != 3 {
+		t.Fatalf("got %d callbacks and %d results, want 3 each", len(got), len(resp.Results))
+	}
+}

@@ -31,6 +31,7 @@ type SearchRequest struct {
 	normalizeURL    func(url string) (normalized string)
 	cache           providers.Cache
 	debug           bool
+	onResult        func(providers.SearchResult)
 }
 
 type SearchResponse struct {
@@ -69,6 +70,16 @@ func WithCustomNormalizeURL(normalizeURL func(url string) (normalized string)) O
 func WithCache(cache providers.Cache) Option {
 	return func(sr SearchRequest) SearchRequest {
 		sr.cache = cache
+		return sr
+	}
+}
+
+// WithOnResult calls fn for each unique result as soon as it arrives, before
+// Search returns. fn is called from the goroutine that called Search. Cached
+// results are passed in their final order.
+func WithOnResult(fn func(providers.SearchResult)) Option {
+	return func(sr SearchRequest) SearchRequest {
+		sr.onResult = fn
 		return sr
 	}
 }
@@ -127,6 +138,11 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 			}
 			err := json.Unmarshal(v, &resp)
 			if err == nil {
+				if req.onResult != nil {
+					for _, r := range resp.Results {
+						req.onResult(r)
+					}
+				}
 				return resp, nil
 			}
 			if req.debug {
@@ -222,7 +238,14 @@ OUTER:
 			if v.ImageURL != "" {
 				key = v.ImageURL
 			}
-			results[req.normalizeURL(key)] = v
+			key = req.normalizeURL(key)
+			if _, dup := results[key]; dup {
+				continue
+			}
+			results[key] = v
+			if req.onResult != nil {
+				req.onResult(v)
+			}
 
 			if req.MaxResults > 0 && len(results) >= req.MaxResults {
 				break OUTER
