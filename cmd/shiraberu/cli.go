@@ -44,10 +44,10 @@ func main() {
 		flag.PrintDefaults()
 	}
 	rateLimit := flag.Duration("r", time.Millisecond*200, "rate limit between requests (e.g., 200ms)")
-	enabledProviders := flag.String("p", "ddg", fmt.Sprintf("comma-separated providers (e.g, %s)", strings.Join(providers.All(), ",")))
+	enabledProviders := flag.String("p", "ddg", fmt.Sprintf("comma-separated providers, or all (e.g, %s)", strings.Join(providers.All(), ",")))
 	categoryProviderFlags := map[providers.Category]*string{}
 	for _, c := range categories {
-		categoryProviderFlags[c] = flag.String("p-"+string(c), "", fmt.Sprintf("comma-separated providers for %s search, overrides -p (e.g., %s)", c, strings.Join(providers.Supporting(c), ",")))
+		categoryProviderFlags[c] = flag.String("p-"+string(c), "", fmt.Sprintf("comma-separated providers for %s search, or all, overrides -p (e.g., %s)", c, strings.Join(providers.Supporting(c), ",")))
 	}
 	minResults := flag.Int("min", 0, "minimum results per search")
 	maxResults := flag.Int("max", 0, "maximum results per search")
@@ -234,6 +234,9 @@ type providerDefault struct {
 }
 
 func resolveProviders(list string, explicit bool, c providers.Category) ([]providers.SearchProvider, error) {
+	if strings.TrimSpace(list) == "all" {
+		list = strings.Join(providers.Supporting(c), ",")
+	}
 	ps, err := parseProviders(list)
 	if err != nil || explicit {
 		return ps, err
