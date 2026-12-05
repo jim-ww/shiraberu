@@ -26,8 +26,8 @@ header { position: relative; padding: 10px 12px 0; border-bottom: 1px solid var(
 .tabs details { margin-left: auto; }
 .tabs summary { list-style: none; color: var(--muted); }
 .tabs summary::-webkit-details-marker { display: none; }
-.tabs summary::after { content: " \25be"; }
-.tabs details[open] summary::after { content: " \25b4"; }
+.tabs summary::after { content: " +"; }
+.tabs details[open] summary::after { content: " \2212"; }
 .providers { position: absolute; left: 0; right: 0; top: 100%; z-index: 1; padding: 8px 12px; background: var(--bar); border-bottom: 1px solid var(--rule); font-size: 14px; }
 .providers fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 2px 12px; }
 .providers label { white-space: nowrap; }
@@ -55,7 +55,7 @@ main > .error, main > .status, main > .failed { order: -1; }
 .thumb { flex-shrink: 0; align-self: flex-start; position: relative; display: block; }
 .thumb img { display: block; width: 160px; aspect-ratio: 16/9; object-fit: cover; background: var(--bar); border: 1px solid var(--rule); }
 .thumb .dur { position: absolute; right: 3px; bottom: 3px; background: #000; color: #fff; font-size: 12px; padding: 0 3px; }
-.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px 10px; }
+.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 10px; }
 .image { min-width: 0; font-size: 12px; }
 .image > a:first-child { display: block; }
 .image img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bar); border: 1px solid var(--rule); }
@@ -136,9 +136,9 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 {{if .Failed}}<ul class="failed">{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b> failed: {{$err}}</li>{{end}}</ul>{{end}}
 {{if or .PrevURL .NextURL}}
 <nav class="pages">
-  {{if .PrevURL}}<a href="{{.PrevURL}}" rel="prev">« Previous</a>{{end}}
+  {{if .PrevURL}}<a href="{{.PrevURL}}" rel="prev" accesskey="p">« Previous</a>{{end}}
   {{range .Pages}}{{if .Current}}<b>{{.Num}}</b>{{else}}<a href="{{.URL}}">{{.Num}}</a>{{end}}{{end}}
-  {{if .NextURL}}<a href="{{.NextURL}}" rel="next">Next »</a>{{end}}
+  {{if .NextURL}}<a href="{{.NextURL}}" rel="next" accesskey="n">Next »</a>{{end}}
 </nav>
 {{end}}
 </main>
