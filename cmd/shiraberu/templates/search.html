@@ -1,4 +1,5 @@
-<!doctype html>
+{{/* blocks are rendered in order: "head", then "result" for each result as it arrives, then "foot" */}}
+{{define "head"}}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -31,7 +32,10 @@ header { position: relative; padding: 10px 12px 0; border-bottom: 1px solid var(
 .providers fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 2px 12px; }
 .providers label { white-space: nowrap; }
 .providers button { margin-top: 6px; font: inherit; }
-main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{end}}; }
+main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{end}}; display: flex; flex-direction: column; }
+/* rendered after the streamed results, shown above them */
+main > .error, main > .status, main > .failed { order: -1; }
+.loading { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .failed { color: var(--muted); font-size: 13px; margin: -8px 0 12px; padding: 0; list-style: none; }
 .failed li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -95,32 +99,38 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 </header>
 {{if or .Query .Error}}
 <main>
-{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-{{if .Results}}<p class="status">{{len .Results}} results from {{.Providers}} in {{.Elapsed}}</p>{{end}}
-{{if .Failed}}<ul class="failed">{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b> failed: {{$err}}</li>{{end}}</ul>{{end}}
+{{if .Query}}<p class="loading">searching…</p>{{end}}
+<div class="{{if eq .Category "images"}}images{{else}}results{{end}}">
+{{end}}
+{{end}}
+
+{{define "result"}}
 {{if eq .Category "images"}}
-<div class="images">
-{{range .Results}}
   <div class="image">
     <a href="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.URL}}{{end}}" rel="noreferrer" title="{{.Title}}"><img src="{{if .Thumbnail}}{{.Thumbnail}}{{else}}{{.ImageURL}}{{end}}" alt="{{.Title}}" loading="lazy" referrerpolicy="no-referrer"></a>
     <a class="t" href="{{.URL}}" rel="noreferrer" title="{{.URL}}">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a>
     <span>{{if .Width}}{{.Width}}×{{.Height}} · {{end}}{{(crumbs .URL).Host}} · {{.Provider}}</span>
   </div>
-{{end}}
-</div>
 {{else}}
-{{range .Results}}
 <div class="result">
   {{if .Thumbnail}}<a class="thumb" href="{{.URL}}" rel="noreferrer" tabindex="-1"><img src="{{.Thumbnail}}" alt="" loading="lazy" referrerpolicy="no-referrer">{{with .Duration}}<span class="dur">{{.}}</span>{{end}}</a>{{end}}
   <div>
     <h3><a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a></h3>
-    <div class="url" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}} <span class="src">- {{.Provider}}{{if eq $.Category "web"}} - <a href="/read?url={{.URL}}">text</a>{{end}}</span></div>
+    <div class="url" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}} <span class="src">- {{.Provider}}{{if eq .Category "web"}} - <a href="/read?url={{.URL}}">text</a>{{end}}</span></div>
     {{if or .Author (not .Published.IsZero)}}<div class="meta">{{with .Author}}{{.}}{{end}}{{if and .Author (not .Published.IsZero)}} · {{end}}{{if not .Published.IsZero}}{{.Published.Format "2006-01-02"}}{{end}}</div>{{end}}
     {{if .Description}}<p class="desc">{{.Description}}</p>{{end}}
   </div>
 </div>
 {{end}}
 {{end}}
+
+{{define "foot"}}
+{{if or .Query .Error}}
+</div>
+<style>.loading { display: none; }</style>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{if .Results}}<p class="status">{{len .Results}} results from {{.Providers}} in {{.Elapsed}}</p>{{end}}
+{{if .Failed}}<ul class="failed">{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b> failed: {{$err}}</li>{{end}}</ul>{{end}}
 {{if or .PrevURL .NextURL}}
 <nav class="pages">
   {{if .PrevURL}}<a href="{{.PrevURL}}" rel="prev">« Previous</a>{{end}}
@@ -132,3 +142,4 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 {{end}}
 </body>
 </html>
+{{end}}

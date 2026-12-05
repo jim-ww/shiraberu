@@ -204,11 +204,19 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Category:      cat,
 	}
 	opts := append(append([]shiraberu.Option{}, s.opts...), shiraberu.WithProviders(providersList...))
+	streaming := !asJSON && s.streams()
+	if streaming {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		s.render(w, "head", data)
+		opts = append(opts, shiraberu.WithOnResult(func(r providers.SearchResult) {
+			s.render(w, "result", resultItem{r, data.Category})
+		}))
+	}
 	start := time.Now()
 	resp, err := shiraberu.Search(ctx, req, opts...)
 	data.Elapsed = fmt.Sprintf("%.2fs", time.Since(start).Seconds())
 	data.Failed = resp.Errors
-	if errors.Is(err, shiraberu.ErrUnsupportedCategory) {
+	if errors.Is(err, shiraberu.ErrUnsupportedCategory) && !streaming {
 		fail(data, err)
 		return
 	}
@@ -242,14 +250,47 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	for i := max(0, page-4); i <= last; i++ {
 		data.Pages = append(data.Pages, pageLink{Num: i + 1, URL: pageURL(query, strings.Join(q["p"], ","), cat, i), Current: i == page})
 	}
+	if streaming {
+		s.render(w, "foot", data)
+		return
+	}
 	s.renderHTML(w, data)
 }
 
+// resultItem is the data passed to the "result" block of search.html.
+type resultItem struct {
+	providers.SearchResult
+	Category string // current category: web, images or videos
+}
+
+// streams reports whether search.html defines the blocks needed to send
+// results as they arrive.
+func (s *server) streams() bool {
+	return s.searchTmpl.Lookup("head") != nil && s.searchTmpl.Lookup("result") != nil && s.searchTmpl.Lookup("foot") != nil
+}
+
+// render executes a block of search.html and flushes it to the client.
+func (s *server) render(w http.ResponseWriter, block string, data any) {
+	if err := s.searchTmpl.ExecuteTemplate(w, block, data); err != nil {
+		log.Printf("render search page %s: %v", block, err)
+	}
+	_ = http.NewResponseController(w).Flush()
+}
+
+// renderHTML renders a whole search page at once.
 func (s *server) renderHTML(w http.ResponseWriter, data searchPage) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.searchTmpl.Execute(w, data); err != nil {
-		log.Println("render search page:", err)
+	if !s.streams() {
+		if err := s.searchTmpl.Execute(w, data); err != nil {
+			log.Println("render search page:", err)
+		}
+		return
 	}
+	s.render(w, "head", data)
+	for _, r := range data.Results {
+		s.render(w, "result", resultItem{r, data.Category})
+	}
+	s.render(w, "foot", data)
 }
 
 // readPage is the data passed to read.html.
