@@ -33,6 +33,9 @@ header { position: relative; padding: 10px 12px 0; border-bottom: 1px solid var(
 .providers button { margin-top: 6px; font: inherit; }
 main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{end}}; }
 .status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.failed { color: var(--muted); font-size: 13px; margin: -8px 0 12px; padding: 0; list-style: none; }
+.failed li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.failed b { color: var(--fg); font-weight: normal; }
 .error { background: var(--hl); border: 1px solid var(--rule); padding: 6px 8px; margin: 0 0 12px; }
 .result { margin: 0 0 18px; display: flex; gap: 10px; }
 .result > div { min-width: 0; }
@@ -91,7 +94,8 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 16px; align-items: baseline;
 {{if or .Query .Error}}
 <main>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-{{if .Results}}<p class="status">{{len .Results}} results from {{.Providers}}</p>{{end}}
+{{if .Results}}<p class="status">{{len .Results}} results from {{.Providers}} in {{.Elapsed}}</p>{{end}}
+{{if .Failed}}<ul class="failed">{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b> failed: {{$err}}</li>{{end}}</ul>{{end}}
 {{if eq .Category "images"}}
 <div class="images">
 {{range .Results}}

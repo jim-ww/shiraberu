@@ -59,6 +59,8 @@ type searchPage struct {
 	Page      int                      // current page, starting at 0
 	Results   []providers.SearchResult // results of current page
 	Error     string                   // error message, if any
+	Failed    map[string]string        // errors of providers that failed, keyed by name
+	Elapsed   string                   // search duration, e.g. "0.84s"
 	NextURL   string                   // link to next page, empty if none
 	PrevURL   string                   // link to previous page, empty if none
 }
@@ -191,7 +193,10 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Category:      cat,
 	}
 	opts := append(append([]shiraberu.Option{}, s.opts...), shiraberu.WithProviders(providersList...))
+	start := time.Now()
 	resp, err := shiraberu.Search(ctx, req, opts...)
+	data.Elapsed = fmt.Sprintf("%.2fs", time.Since(start).Seconds())
+	data.Failed = resp.Errors
 	if errors.Is(err, shiraberu.ErrUnsupportedCategory) {
 		fail(data, err)
 		return

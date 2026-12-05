@@ -117,6 +117,8 @@ Template data:
 | `.Page`      | current page, starting at 0                              |
 | `.Results`   | results, each with `.Title`, `.URL`, `.Description`, `.Provider`, `.Page`, `.Position`; images and videos also have `.Thumbnail`, images `.ImageURL`, `.Width`, `.Height`, videos `.Duration`, `.Author`, `.Published` |
 | `.Error`     | error message, if any                                    |
+| `.Failed`    | map of provider name to error, for providers that failed |
+| `.Elapsed`   | search duration, e.g. `0.84s`                            |
 | `.NextURL`   | link to next page, empty if none                         |
 | `.PrevURL`   | link to previous page, empty if none                     |
 
@@ -153,9 +155,12 @@ Control layout with `-separator` (between results) and `-field-separator` (betwe
     }
   ],
   "has_more": true,
-  "requests_made": 1
+  "requests_made": 2,
+  "errors": { "startpage": "malformed response" }
 }
 ```
+
+`errors` lists providers that failed, and is omitted when none did.
 
 ---
 

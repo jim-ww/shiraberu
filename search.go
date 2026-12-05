@@ -37,6 +37,8 @@ type SearchResponse struct {
 	Results      []providers.SearchResult `json:"results"`
 	HasMore      bool                     `json:"has_more"`
 	RequestsMade uint64                   `json:"requests_made"`
+	// Errors maps provider names to the first error each one returned.
+	Errors map[string]string `json:"errors,omitempty"`
 }
 
 var ErrUnsupportedCategory = errors.New("no provider supports category")
@@ -139,6 +141,8 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 	resultsChan := make(chan providers.SearchResult)
 	wg := new(sync.WaitGroup)
 	requestsMade := uint64(0)
+	errsMu := new(sync.Mutex)
+	errs := map[string]string{}
 	providerHasMorePages := new(sync.Map)
 	for _, sr := range searchers {
 		providerHasMorePages.Store(sr.name, true)
@@ -165,6 +169,11 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 					if req.debug {
 						fmt.Fprintln(os.Stderr, provider.name, "err:", err)
 					}
+					errsMu.Lock()
+					if _, ok := errs[provider.name]; !ok {
+						errs[provider.name] = err.Error()
+					}
+					errsMu.Unlock()
 					providerHasMorePages.Store(provider.name, false)
 					return
 				}
@@ -225,6 +234,11 @@ OUTER:
 	}
 
 	resp.RequestsMade = atomic.LoadUint64(&requestsMade)
+	errsMu.Lock()
+	if len(errs) > 0 {
+		resp.Errors = maps.Clone(errs)
+	}
+	errsMu.Unlock()
 	resp.Results = slices.SortedStableFunc(maps.Values(results), func(a, b providers.SearchResult) int {
 		if a.Page < b.Page {
 			return -1

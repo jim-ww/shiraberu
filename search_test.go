@@ -90,6 +90,12 @@ func TestSearchStopsWhenProviderFails(t *testing.T) {
 	if len(resp.Results) != 1 {
 		t.Fatalf("got %d results, want 1", len(resp.Results))
 	}
+	if got := resp.Errors["a"]; got != "blocked" {
+		t.Errorf("errors[a] = %q, want %q", got, "blocked")
+	}
+	if _, ok := resp.Errors["b"]; ok {
+		t.Errorf("unexpected error for b: %v", resp.Errors)
+	}
 }
 
 type fakeImageProvider struct{ fakeProvider }
