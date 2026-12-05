@@ -29,6 +29,7 @@ article blockquote { margin-left: 0; padding-left: 12px; border-left: 3px solid 
 <body>
 <header>
   <a class="logo" href="/">調べる</a>
+  {{with .Back}}<a href="{{.}}">« results</a>{{end}}
   <a class="url" href="{{.URL}}" rel="noreferrer" title="open original">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}}</a>
 </header>
 <article>

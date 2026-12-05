@@ -299,10 +299,14 @@ type readPage struct {
 	URL     string        // page URL
 	Content template.HTML // page content converted to HTML
 	Error   string        // error message, if any
+	Back    string        // link to the search results the page was opened from, if any
 }
 
 func (s *server) handleRead(w http.ResponseWriter, r *http.Request) {
 	data := readPage{URL: r.URL.Query().Get("url")}
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host && ref.Path == "/search" {
+		data.Back = ref.RequestURI()
+	}
 	if u, err := url.Parse(data.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		data.Error = "url must be an http or https link"
 	} else {
