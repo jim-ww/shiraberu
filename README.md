@@ -190,6 +190,28 @@ sudo mv shiraberu /usr/local/bin/
 
 **Pre-built binaries** for Linux, macOS, and Windows are available on the [Releases](https://github.com/jim-ww/shiraberu/releases) page.
 
+**Home Manager:** the flake provides a module that installs shiraberu and runs the web UI as a systemd user service.
+
+```nix
+{
+  inputs.shiraberu.url = "github:jim-ww/shiraberu";
+
+  # in your Home Manager configuration
+  imports = [ inputs.shiraberu.homeManagerModules.default ];
+
+  services.shiraberu = {
+    enable = true;
+    address = "127.0.0.1:7777";
+    providers = [ "ddg" "brave" "bing" "commons" "invidious" ];
+    timeout = "10s";
+    cache.ttl = "1h";
+    # ui = ./shiraberu-ui;  # custom search.html / read.html
+  };
+}
+```
+
+Other options: `rateLimit`, `minResults`, `maxResults`, `cache.enable`, `cache.directory`, `cache.maxEntries`, `extraArgs`, `package`. See [nix/hm-module.nix](nix/hm-module.nix).
+
 ---
 
 ## Library Usage

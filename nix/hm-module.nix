@@ -1,0 +1,139 @@
+self:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.services.shiraberu;
+  inherit (lib) mkOption types;
+
+  args =
+    [ "-serve=${cfg.address}" ]
+    ++ lib.optional (cfg.providers != null) "-p=${lib.concatStringsSep "," cfg.providers}"
+    ++ lib.optional (cfg.timeout != null) "-t=${cfg.timeout}"
+    ++ lib.optional (cfg.rateLimit != null) "-r=${cfg.rateLimit}"
+    ++ lib.optional (cfg.minResults != null) "-min=${toString cfg.minResults}"
+    ++ lib.optional (cfg.maxResults != null) "-max=${toString cfg.maxResults}"
+    ++ [ "-C=${lib.boolToString cfg.cache.enable}" ]
+    ++ lib.optional (cfg.cache.directory != null) "-d=${cfg.cache.directory}"
+    ++ lib.optional (cfg.cache.ttl != null) "-ttl=${cfg.cache.ttl}"
+    ++ lib.optional (cfg.cache.maxEntries != null) "-max-cache=${toString cfg.cache.maxEntries}"
+    ++ lib.optional (cfg.ui != null) "-ui=${cfg.ui}"
+    ++ cfg.extraArgs;
+in
+{
+  options.services.shiraberu = {
+    enable = lib.mkEnableOption "shiraberu, a local multi-engine search web UI";
+
+    package = mkOption {
+      type = types.package;
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      defaultText = lib.literalExpression "shiraberu.packages.\${system}.default";
+      description = "The shiraberu package to use.";
+    };
+
+    address = mkOption {
+      type = types.str;
+      default = "127.0.0.1:7777";
+      description = "Address the web UI and JSON API listen on.";
+    };
+
+    providers = mkOption {
+      type = types.nullOr (types.listOf types.str);
+      default = null;
+      example = [
+        "ddg"
+        "brave"
+        "bing"
+        "commons"
+        "invidious"
+      ];
+      description = ''
+        Default providers. Providers that don't support the selected category
+        are skipped. `null` uses shiraberu's default.
+      '';
+    };
+
+    timeout = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "10s";
+      description = "Search timeout per request. `null` uses shiraberu's default (15s).";
+    };
+
+    rateLimit = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "500ms";
+      description = "Minimum delay between requests to the same provider.";
+    };
+
+    minResults = mkOption {
+      type = types.nullOr types.ints.unsigned;
+      default = null;
+      description = "Keep requesting more pages until this many results are found.";
+    };
+
+    maxResults = mkOption {
+      type = types.nullOr types.ints.unsigned;
+      default = null;
+      description = "Stop after this many results.";
+    };
+
+    cache = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Cache search results.";
+      };
+      directory = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = lib.literalExpression ''"''${config.xdg.cacheHome}/shiraberu"'';
+        description = "Cache directory. `null` uses `$XDG_DATA_HOME/shiraberu`.";
+      };
+      ttl = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "1h";
+        description = "How long cached results are kept.";
+      };
+      maxEntries = mkOption {
+        type = types.nullOr types.ints.positive;
+        default = null;
+        description = "Maximum number of cached searches.";
+      };
+    };
+
+    ui = mkOption {
+      type = types.nullOr types.path;
+      default = null;
+      description = ''
+        Directory with a custom web UI: `search.html` and `read.html` replace
+        the built-in pages, other files are served under `/ui/`.
+      '';
+    };
+
+    extraArgs = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "-v" ];
+      description = "Extra command-line arguments.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    home.packages = [ cfg.package ];
+
+    systemd.user.services.shiraberu = {
+      Unit.Description = "shiraberu search web UI";
+      Service = {
+        ExecStart = lib.escapeShellArgs ([ (lib.getExe cfg.package) ] ++ args);
+        Restart = "on-failure";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+  };
+}

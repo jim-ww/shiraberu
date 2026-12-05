@@ -7,6 +7,7 @@
 
   outputs =
     inputs@{
+      self,
       nixpkgs,
       flake-parts,
       flake-utils,
@@ -20,7 +21,9 @@
           version = "1.0";
           src = pkgs.lib.cleanSource ./.;
           vendorHash = "sha256-oZdvckxrjsP2N70JAwyqZawN8hqDt5y6MgN2GFkDinQ=";
+          meta.mainProgram = "shiraberu";
         };
       };
+      flake.homeManagerModules.default = import ./nix/hm-module.nix self;
     };
 }
