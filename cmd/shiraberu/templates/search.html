@@ -13,7 +13,7 @@
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.35 Arial, Helvetica, "Liberation Sans", sans-serif; }
 a { color: var(--link); }
 a:visited { color: var(--visited); }
-header { padding: 10px 12px 0; border-bottom: 1px solid var(--rule); background: var(--bar); }
+header { position: relative; padding: 10px 12px 0; border-bottom: 1px solid var(--rule); background: var(--bar); }
 .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .logo { font-size: 22px; font-weight: bold; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
 .q { display: flex; gap: 4px; flex: 1; max-width: 640px; min-width: 240px; }
@@ -27,10 +27,10 @@ header { padding: 10px 12px 0; border-bottom: 1px solid var(--rule); background:
 .tabs summary::-webkit-details-marker { display: none; }
 .tabs summary::after { content: " \25be"; }
 .tabs details[open] summary::after { content: " \25b4"; }
-.providers { padding: 8px 12px; border-top: 1px solid var(--rule); font-size: 14px; }
+.providers { position: absolute; left: 0; right: 0; top: 100%; z-index: 1; padding: 8px 12px; background: var(--bar); border-bottom: 1px solid var(--rule); font-size: 14px; }
 .providers fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 2px 12px; }
 .providers label { white-space: nowrap; }
-.providers .actions { margin-top: 6px; display: flex; gap: 12px; align-items: center; }
+.providers button { margin-top: 6px; font: inherit; }
 main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{end}}; }
 .status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .error { background: var(--hl); border: 1px solid var(--rule); padding: 6px 8px; margin: 0 0 12px; }
@@ -60,9 +60,7 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 16px; align-items: baseline;
 .home .tabs { justify-content: center; }
 .home .tabs > a.active { border-color: transparent; background: none; }
 .home .tabs details { margin-left: 0; }
-.home .providers { max-width: 640px; margin: 0 auto; }
-kbd { font: 12px monospace; border: 1px solid var(--rule); padding: 0 3px; }
-.hint { text-align: center; color: var(--muted); font-size: 13px; }
+.home .providers { max-width: 640px; margin: 0 auto; border: 1px solid var(--rule); }
 </style>
 </head>
 <body{{if and (not .Query) (not .Error)}} class="home"{{end}}>
@@ -80,22 +78,16 @@ kbd { font: 12px monospace; border: 1px solid var(--rule); padding: 0 3px; }
   {{if .Available}}
   <details>
     <summary title="{{.Providers}}">providers ({{len .Selected}}/{{len .Available}})</summary>
+    <div class="providers">
+      <fieldset>
+        {{range .Available}}<label><input type="checkbox" name="p" value="{{.}}" form="f"{{if index $.Selected .}} checked{{end}}> {{.}}</label>{{end}}
+      </fieldset>
+      <button type="submit" form="f">Search with selected</button>
+    </div>
   </details>
   {{end}}
 </div>
 </header>
-{{if .Available}}
-<div class="providers" id="providers" hidden>
-  <fieldset form="f">
-    {{range .Available}}<label><input type="checkbox" name="p" value="{{.}}" form="f"{{if index $.Selected .}} checked{{end}}> {{.}}</label>{{end}}
-  </fieldset>
-  <div class="actions">
-    <button type="submit" form="f">Search with selected</button>
-    <a href="#" data-check="all">all</a>
-    <a href="#" data-check="none">none</a>
-  </div>
-</div>
-{{end}}
 {{if or .Query .Error}}
 <main>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
@@ -130,31 +122,6 @@ kbd { font: 12px monospace; border: 1px solid var(--rule); padding: 0 3px; }
 </nav>
 {{end}}
 </main>
-{{else}}
-<p class="hint">press <kbd>/</kbd> to focus search</p>
 {{end}}
-<script>
-(function () {
-  var d = document.querySelector('.tabs details'), p = document.getElementById('providers');
-  if (d && p) {
-    d.addEventListener('toggle', function () { p.hidden = !d.open; });
-    p.addEventListener('click', function (e) {
-      var v = e.target.getAttribute('data-check');
-      if (!v) return;
-      e.preventDefault();
-      p.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = v === 'all'; });
-    });
-  }
-  var q = document.querySelector('input[name=q]');
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
-    var t = e.target.tagName;
-    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
-    e.preventDefault();
-    q.focus();
-    q.select();
-  });
-})();
-</script>
 </body>
 </html>
