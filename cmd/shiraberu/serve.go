@@ -31,6 +31,9 @@ var searchHTML string
 //go:embed templates/read.html
 var readHTML string
 
+//go:embed templates/favicon.svg
+var faviconSVG []byte
+
 //go:embed templates/opensearch.xml
 var openSearchXML string
 
@@ -109,6 +112,8 @@ func serve(ctx context.Context, addr string, s *server) error {
 	mux.HandleFunc("GET /search", s.handleSearch)
 	mux.HandleFunc("GET /read", s.handleRead)
 	mux.HandleFunc("GET /opensearch.xml", s.handleOpenSearch)
+	mux.HandleFunc("GET /favicon.svg", handleFavicon)
+	mux.HandleFunc("GET /favicon.ico", handleFavicon)
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -352,6 +357,12 @@ func loadTemplate(dir, name string, fallback *template.Template) (*template.Temp
 		return nil, fmt.Errorf("parse custom template: %w", err)
 	}
 	return tmpl, nil
+}
+
+func handleFavicon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "max-age=86400")
+	_, _ = w.Write(faviconSVG)
 }
 
 func (s *server) handleOpenSearch(w http.ResponseWriter, r *http.Request) {
