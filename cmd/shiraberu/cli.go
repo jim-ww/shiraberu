@@ -58,7 +58,7 @@ func main() {
 	entriesSep := flag.String("separator", "\n", "result entry separator")
 	fieldsSep := flag.String("field-separator", "|", "entry fields separator")
 	enableCache := flag.Bool("C", true, "enable caching")
-	cachePath := flag.String("d", filepath.Join(getDataHome(), "shiraberu"), "cache directory path")
+	cachePath := flag.String("d", filepath.Join(cacheHome(), "shiraberu"), "cache directory path")
 	cacheTTL := flag.Duration("ttl", 15*time.Minute, "cache entry TTL (e.g., 15m)")
 	cacheMaxEntries := flag.Int("max-cache", 1000, "maximum cache entries")
 	debug := flag.Bool("v", false, "verbose output")

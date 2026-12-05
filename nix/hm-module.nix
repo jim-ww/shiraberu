@@ -115,8 +115,8 @@ in
       directory = mkOption {
         type = types.nullOr types.str;
         default = null;
-        example = lib.literalExpression ''"''${config.xdg.cacheHome}/shiraberu"'';
-        description = "Cache directory. `null` uses `$XDG_DATA_HOME/shiraberu`.";
+        example = "/tmp/shiraberu";
+        description = "Cache directory. `null` uses `$XDG_CACHE_HOME/shiraberu`.";
       };
       ttl = mkOption {
         type = types.nullOr types.str;

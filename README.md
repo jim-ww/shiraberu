@@ -59,7 +59,7 @@ Flags:
   -max int           maximum results to return (0 = unlimited)
   -min int           minimum results before stopping requests (0 = unlimited)
   -C                 enable caching (default true)
-  -d string          cache directory (default: XDG_DATA_HOME/shiraberu)
+  -d string          cache directory (default: XDG_CACHE_HOME/shiraberu)
   -ttl duration      cache entry TTL (default 15m)
   -max-cache int     maximum cache entries (default 1000)
   -r duration        rate limit between requests (default 200ms)
