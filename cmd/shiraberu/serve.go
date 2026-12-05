@@ -55,6 +55,7 @@ type searchPage struct {
 	Tabs      []tab                    // links to the same query in each category
 	Providers string                   // providers used, comma-separated
 	Available []string                 // provider names supporting current category
+	Selected  map[string]bool          // providers in use, keyed by name
 	Page      int                      // current page, starting at 0
 	Results   []providers.SearchResult // results of current page
 	Error     string                   // error message, if any
@@ -147,7 +148,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0), Active: c == cat})
 	}
 
-	providersParam := q.Get("p")
+	providersParam := strings.Join(q["p"], ",")
 	explicit := providersParam != "" || s.providersExplicit
 	if providersParam == "" {
 		providersParam = s.defaultProviders
@@ -159,8 +160,10 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	names := make([]string, len(providersList))
+	data.Selected = make(map[string]bool, len(providersList))
 	for i, p := range providersList {
 		names[i] = p.Name()
+		data.Selected[names[i]] = true
 	}
 	data.Providers = strings.Join(names, ",")
 
@@ -211,10 +214,10 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		data.Error = "no results found"
 	}
 	if len(resp.Results) > 0 {
-		data.NextURL = pageURL(query, q.Get("p"), cat, page+1)
+		data.NextURL = pageURL(query, strings.Join(q["p"], ","), cat, page+1)
 	}
 	if page > 0 {
-		data.PrevURL = pageURL(query, q.Get("p"), cat, page-1)
+		data.PrevURL = pageURL(query, strings.Join(q["p"], ","), cat, page-1)
 	}
 	s.renderHTML(w, data)
 }

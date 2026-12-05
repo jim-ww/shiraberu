@@ -113,6 +113,7 @@ Template data:
 | `.Tabs`      | links to the query in each category, each with `.Name`, `.URL`, `.Active` |
 | `.Providers` | providers used, comma-separated                          |
 | `.Available` | provider names supporting current category               |
+| `.Selected`  | map of providers in use, keyed by name                   |
 | `.Page`      | current page, starting at 0                              |
 | `.Results`   | results, each with `.Title`, `.URL`, `.Description`, `.Provider`, `.Page`, `.Position`; images and videos also have `.Thumbnail`, images `.ImageURL`, `.Width`, `.Height`, videos `.Duration`, `.Author`, `.Published` |
 | `.Error`     | error message, if any                                    |
