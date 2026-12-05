@@ -121,6 +121,7 @@ Template data:
 | `.Elapsed`   | search duration, e.g. `0.84s`                            |
 | `.NextURL`   | link to next page, empty if none                         |
 | `.PrevURL`   | link to previous page, empty if none                     |
+| `.Pages`     | links to nearby pages, each with `.Num` (from 1), `.URL`, `.Current` |
 
 Template functions: `crumbs URL` splits a URL for display into `.Host` (without `www.`) and `.Path` (decoded path segments).
 

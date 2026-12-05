@@ -56,7 +56,7 @@ main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{
 .image span, .image .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .image .t { margin-top: 3px; }
 .image span { color: var(--muted); }
-nav.pages { margin: 24px 0 8px; display: flex; gap: 16px; align-items: baseline; font-size: 15px; }
+nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .home header { border: 0; background: none; padding-top: 18vh; }
 .home .bar { flex-direction: column; gap: 14px; }
 .home .logo { font-size: 44px; }
@@ -123,6 +123,7 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 16px; align-items: baseline;
 {{if or .PrevURL .NextURL}}
 <nav class="pages">
   {{if .PrevURL}}<a href="{{.PrevURL}}" rel="prev">« Previous</a>{{end}}
+  {{range .Pages}}{{if .Current}}<b>{{.Num}}</b>{{else}}<a href="{{.URL}}">{{.Num}}</a>{{end}}{{end}}
   {{if .NextURL}}<a href="{{.NextURL}}" rel="next">Next »</a>{{end}}
 </nav>
 {{end}}

@@ -63,7 +63,14 @@ type searchPage struct {
 	Failed    map[string]string        // errors of providers that failed, keyed by name
 	Elapsed   string                   // search duration, e.g. "0.84s"
 	NextURL   string                   // link to next page, empty if none
+	Pages     []pageLink               // links to nearby pages, including the current one
 	PrevURL   string                   // link to previous page, empty if none
+}
+
+type pageLink struct {
+	Num     int // page number, starting at 1
+	URL     string
+	Current bool
 }
 
 type tab struct {
@@ -224,6 +231,13 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	if page > 0 {
 		data.PrevURL = pageURL(query, strings.Join(q["p"], ","), cat, page-1)
+	}
+	last := page
+	if data.NextURL != "" {
+		last++
+	}
+	for i := max(0, page-4); i <= last; i++ {
+		data.Pages = append(data.Pages, pageLink{Num: i + 1, URL: pageURL(query, strings.Join(q["p"], ","), cat, i), Current: i == page})
 	}
 	s.renderHTML(w, data)
 }
