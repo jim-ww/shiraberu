@@ -5,20 +5,21 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = inputs @ {
-    nixpkgs,
-    flake-parts,
-    flake-utils,
-    ...
-  }:
-    flake-parts.lib.mkFlake {inherit inputs;} {
+  outputs =
+    inputs@{
+      nixpkgs,
+      flake-parts,
+      flake-utils,
+      ...
+    }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
       systems = flake-utils.lib.defaultSystems;
-      perSystem = {pkgs, ...}: {
+      perSystem = { pkgs, ... }: {
         packages.default = pkgs.buildGoModule {
           pname = "shiraberu";
           version = "1.0";
           src = pkgs.lib.cleanSource ./.;
-          vendorHash = "sha256-ZbfzjgK/6GqArUuKLtCgLgEv1Rp0/FSRylzOPcYjhf8=";
+          vendorHash = "sha256-oZdvckxrjsP2N70JAwyqZawN8hqDt5y6MgN2GFkDinQ=";
         };
       };
     };
