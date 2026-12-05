@@ -62,7 +62,7 @@ in
         default = providerList ''
           Providers for categories without their own list. Providers that
           don't support a category are skipped. `[ "all" ]` uses every provider
-          of the category. `null` uses shiraberu's default (`ddg`, or all
+          of the category, `"-name"` excludes one, e.g. `[ "all" "-9gag" ]`. `null` uses shiraberu's default (`ddg`, or all
           providers of a category ddg doesn't support).
         '' [ "ddg" ];
         web = providerList "Providers for web search, overrides `default`." [

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -44,10 +45,10 @@ func main() {
 		flag.PrintDefaults()
 	}
 	rateLimit := flag.Duration("r", time.Millisecond*200, "rate limit between requests (e.g., 200ms)")
-	enabledProviders := flag.String("p", "ddg", fmt.Sprintf("comma-separated providers, or all (e.g, %s)", strings.Join(providers.All(), ",")))
+	enabledProviders := flag.String("p", "ddg", fmt.Sprintf("comma-separated providers, all, and -name to exclude (e.g, all,-9gag or %s)", strings.Join(providers.All(), ",")))
 	categoryProviderFlags := map[providers.Category]*string{}
 	for _, c := range categories {
-		categoryProviderFlags[c] = flag.String("p-"+string(c), "", fmt.Sprintf("comma-separated providers for %s search, or all, overrides -p (e.g., %s)", c, strings.Join(providers.Supporting(c), ",")))
+		categoryProviderFlags[c] = flag.String("p-"+string(c), "", fmt.Sprintf("comma-separated providers for %s search, all, and -name to exclude, overrides -p (e.g., %s)", c, strings.Join(providers.Supporting(c), ",")))
 	}
 	minResults := flag.Int("min", 0, "minimum results per search")
 	maxResults := flag.Int("max", 0, "maximum results per search")
@@ -227,6 +228,35 @@ func parseCategory(s string) (providers.Category, error) {
 // resolveProviders parses a comma-separated provider list. Unless the list was
 // set explicitly, providers that don't support the category are dropped, and if
 // none are left, all providers supporting it are used.
+// expandProviders replaces "all" with every provider supporting c and drops
+// providers prefixed with "-", e.g. "all,-9gag".
+func expandProviders(list string, c providers.Category) (string, error) {
+	names := []string{}
+	excluded := map[string]bool{}
+	for name := range strings.SplitSeq(list, ",") {
+		name = strings.TrimSpace(name)
+		switch {
+		case name == "all":
+			names = append(names, providers.Supporting(c)...)
+		case strings.HasPrefix(name, "-"):
+			name = strings.TrimPrefix(name, "-")
+			if _, ok := providers.GetProviderFromString(name); !ok {
+				return "", fmt.Errorf("unknown provider: %s", name)
+			}
+			excluded[name] = true
+		case name != "":
+			names = append(names, name)
+		}
+	}
+	kept := []string{}
+	for _, name := range names {
+		if !excluded[name] && !slices.Contains(kept, name) {
+			kept = append(kept, name)
+		}
+	}
+	return strings.Join(kept, ","), nil
+}
+
 // providerDefault is the default provider list of a category.
 type providerDefault struct {
 	list     string // comma-separated provider names
@@ -234,8 +264,9 @@ type providerDefault struct {
 }
 
 func resolveProviders(list string, explicit bool, c providers.Category) ([]providers.SearchProvider, error) {
-	if strings.TrimSpace(list) == "all" {
-		list = strings.Join(providers.Supporting(c), ",")
+	list, err := expandProviders(list, c)
+	if err != nil {
+		return nil, err
 	}
 	ps, err := parseProviders(list)
 	if err != nil || explicit {

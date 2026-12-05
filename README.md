@@ -53,7 +53,8 @@ Flags:
                              reddit, lemmy, gab, minds, tumblr
   -p-web, -p-images, -p-videos string
                      providers for one category, overrides -p
-                     "all" selects every provider of the category
+                     "all" selects every provider of the category, "-name" excludes one
+                     (e.g. -p-images all,-9gag,-gab)
   -c string          search category: web, images or videos (default "web")
                      without -p, providers that don't support the category are skipped
   -f string          output format: plaintext or json (default "plaintext")
@@ -208,7 +209,7 @@ sudo mv shiraberu /usr/local/bin/
     providers = {
       web = [ "ddg" "brave" "bing" ];
       images = [ "all" ];
-      videos = [ "invidious" "sepiasearch" ];
+      videos = [ "all" "-bilibili" "-niconico" ];
       # default = [ "ddg" ];  # for categories without their own list
     };
     timeout = "10s";
