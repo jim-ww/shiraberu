@@ -79,6 +79,8 @@ type searchPage struct {
 	Picking   bool                     // providers are being chosen: none selected and no search made
 	PrevURL   string                   // link to previous page, empty if none
 	Grid      bool                     // results are shown as a grid instead of a list
+	GridURL   string                   // link to the current page shown as a grid
+	ListURL   string                   // link to the current page shown as a list
 }
 
 type pageLink struct {
@@ -169,6 +171,8 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Available: providers.Supporting(cat),
 		Page:      page,
 		Grid:      grid,
+		GridURL:   withView(r.URL, "grid"),
+		ListURL:   withView(r.URL, "list"),
 	}
 	for _, c := range categories {
 		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0), Active: c == cat})
@@ -291,6 +295,13 @@ func viewGrid(w http.ResponseWriter, r *http.Request) bool {
 		}
 	}
 	return view != "list"
+}
+
+// withView returns u as a path and query with the view parameter set.
+func withView(u *url.URL, view string) string {
+	q := u.Query()
+	q.Set("view", view)
+	return u.Path + "?" + q.Encode()
 }
 
 // resultItem is the data passed to the "result" block of search.html.
