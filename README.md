@@ -91,7 +91,7 @@ Run as a local search engine for your browser:
 shiraberu -serve -p ddg,brave
 ```
 
-Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `c` (category), `p` (providers), `page`, `f=json`.
+Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `c` (category), `p` (providers), `page`, `f=json`, `sel=all` (redirect to all providers of the category), `sel=none` (show the provider list with none selected, without searching).
 
 #### Custom UI
 
@@ -123,6 +123,7 @@ Template data:
 | `.Elapsed`   | search duration, e.g. `0.84s`                            |
 | `.NextURL`   | link to next page, empty if none                         |
 | `.PrevURL`   | link to previous page, empty if none                     |
+| `.Picking`   | providers are being chosen: none selected and no search made |
 | `.AllURL`    | link to the query with all providers of the category, empty if all are used |
 | `.Pages`     | links to nearby pages, each with `.Num` (from 1), `.URL`, `.Current` |
 

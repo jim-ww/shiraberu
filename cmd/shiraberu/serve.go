@@ -77,6 +77,7 @@ type searchPage struct {
 	NextURL   string                   // link to next page, empty if none
 	Pages     []pageLink               // links to nearby pages, including the current one
 	AllURL    string                   // link to the query with all providers of the category, empty if already used
+	Picking   bool                     // providers are being chosen: none selected and no search made
 	PrevURL   string                   // link to previous page, empty if none
 }
 
@@ -169,6 +170,17 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, c := range categories {
 		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0), Active: c == cat})
+	}
+
+	switch q.Get("sel") {
+	case "all":
+		http.Redirect(w, r, pageURL(query, strings.Join(data.Available, ","), cat, 0), http.StatusSeeOther)
+		return
+	case "none":
+		data.Picking = true
+		data.Selected = map[string]bool{}
+		s.renderHTML(w, data)
+		return
 	}
 
 	providersParam := strings.Join(q["p"], ",")

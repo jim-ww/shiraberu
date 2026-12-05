@@ -88,13 +88,15 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 <div class="tabs">
   {{range .Tabs}}<a href="{{.URL}}"{{if .Active}} class="active" aria-current="page"{{end}}>{{.Name}}</a>{{end}}
   {{if .Available}}
-  <details>
+  <details{{if .Picking}} open{{end}}>
     <summary title="{{.Providers}}">providers ({{len .Selected}}/{{len .Available}})</summary>
     <div class="providers">
       <fieldset>
         {{range .Available}}<label><input type="checkbox" name="p" value="{{.}}" form="f"{{if index $.Selected .}} checked{{end}}> {{.}}</label>{{end}}
       </fieldset>
       <button type="submit" form="f">Search with selected</button>
+      <button type="submit" form="f" name="sel" value="all">Select all</button>
+      <button type="submit" form="f" name="sel" value="none">Unselect all</button>
     </div>
   </details>
   {{end}}
@@ -102,7 +104,7 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 </header>
 {{if or .Query .Error}}
 <main>
-{{if .Query}}<p class="loading">searching…</p>{{end}}
+{{if and .Query (not .Picking)}}<p class="loading">searching…</p>{{end}}
 <div class="{{if eq .Category "images"}}images{{else}}results{{end}}">
 {{end}}
 {{end}}
@@ -133,6 +135,7 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 <style>.loading { display: none; }</style>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 {{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}</p>
+{{else if .Picking}}<p class="status">Select providers above, then search.</p>
 {{else if and .Query (not .Error)}}<p class="status empty">No results for “{{.Query}}”. Try: {{with .AllURL}}<span><a href="{{.}}">all providers</a></span>{{end}}{{range .Tabs}}{{if not .Active}} <span><a href="{{.URL}}">{{.Name}}</a></span>{{end}}{{end}}</p>{{end}}
 {{if .Failed}}<ul class="failed">{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b> failed: {{$err}}</li>{{end}}</ul>{{end}}
 {{if or .PrevURL .NextURL}}
