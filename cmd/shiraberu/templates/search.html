@@ -3,81 +3,158 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{if .Query}}{{.Query}} · {{end}}shiraberu</title>
+<title>{{if .Query}}{{.Query}} - {{end}}shiraberu</title>
 <link rel="search" type="application/opensearchdescription+xml" title="shiraberu" href="/opensearch.xml">
 <style>
-:root { --bg: #fff; --fg: #1a1a1a; --muted: #666; --link: #1a0dab; --url: #0a7a3a; --border: #ddd; }
+:root { color-scheme: light dark; --bg: #fff; --fg: #000; --muted: #555; --link: #00c; --visited: #551a8b; --url: #060; --rule: #999; --bar: #eee; --hl: #ffc; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #161616; --fg: #e4e4e4; --muted: #999; --link: #8ab4f8; --url: #7fc99a; --border: #333; }
+  :root { --bg: #111; --fg: #ddd; --muted: #999; --link: #8af; --visited: #c9f; --url: #6c6; --rule: #555; --bar: #222; --hl: #332; }
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
-main { max-width: {{if eq .Category "images"}}1100px{{else}}760px{{end}}; margin: 0 auto; padding: 16px; }
-form { display: flex; gap: 8px; margin-bottom: 24px; }
-input[type=search] { flex: 1; min-width: 0; padding: 8px 12px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
-input[name=p] { width: 9em; padding: 8px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
-button { padding: 8px 14px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
-.result { margin-bottom: 22px; }
-.result a { color: var(--link); font-size: 1.1em; text-decoration: none; }
-.result a:hover { text-decoration: underline; }
-.url { color: var(--url); font-size: .85em; word-break: break-all; }
-.desc { margin: 2px 0 0; }
-.provider { color: var(--muted); font-size: .8em; }
-.error { color: var(--muted); }
-.tabs { display: flex; gap: 16px; margin: -12px 0 20px; font-size: .9em; }
-.tabs a { color: var(--muted); text-decoration: none; }
-.tabs a.active { color: var(--fg); border-bottom: 2px solid var(--fg); }
-.video { display: flex; gap: 12px; }
-.video img { width: 160px; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
-.meta { color: var(--muted); font-size: .85em; }
-.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-.images a { display: block; text-decoration: none; color: var(--muted); font-size: .8em; }
-.images img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--border); }
-.images .image { color: var(--muted); font-size: .8em; min-width: 0; }
-.images span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-nav { display: flex; justify-content: space-between; margin-top: 32px; }
-nav a { color: var(--link); }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.35 Arial, Helvetica, "Liberation Sans", sans-serif; }
+a { color: var(--link); }
+a:visited { color: var(--visited); }
+header { padding: 10px 12px 0; border-bottom: 1px solid var(--rule); background: var(--bar); }
+.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.logo { font-size: 22px; font-weight: bold; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
+.q { display: flex; gap: 4px; flex: 1; max-width: 640px; min-width: 240px; }
+.q input[type=search] { flex: 1; min-width: 0; font: inherit; padding: 3px 4px; }
+.q button { font: inherit; }
+.tabs { display: flex; gap: 2px; margin-top: 8px; font-size: 14px; flex-wrap: wrap; }
+.tabs > a, .tabs summary { padding: 3px 10px; border: 1px solid transparent; border-bottom: 0; text-decoration: none; color: var(--link); cursor: pointer; }
+.tabs > a.active { background: var(--bg); border-color: var(--rule); color: var(--fg); font-weight: bold; margin-bottom: -1px; }
+.tabs details { margin-left: auto; }
+.tabs summary { list-style: none; color: var(--muted); }
+.tabs summary::-webkit-details-marker { display: none; }
+.tabs summary::after { content: " \25be"; }
+.tabs details[open] summary::after { content: " \25b4"; }
+.providers { padding: 8px 12px; border-top: 1px solid var(--rule); font-size: 14px; }
+.providers fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 2px 12px; }
+.providers label { white-space: nowrap; }
+.providers .actions { margin-top: 6px; display: flex; gap: 12px; align-items: center; }
+main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{end}}; }
+.status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.error { background: var(--hl); border: 1px solid var(--rule); padding: 6px 8px; margin: 0 0 12px; }
+.result { margin: 0 0 18px; display: flex; gap: 10px; }
+.result > div { min-width: 0; }
+.result h3 { font-size: 17px; font-weight: normal; margin: 0; overflow-wrap: anywhere; }
+.url { color: var(--url); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.url .src { color: var(--muted); }
+.desc { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.meta { color: var(--muted); font-size: 13px; }
+.thumb { flex-shrink: 0; align-self: flex-start; position: relative; display: block; }
+.thumb img { display: block; width: 160px; aspect-ratio: 16/9; object-fit: cover; background: var(--bar); border: 1px solid var(--rule); }
+.thumb .dur { position: absolute; right: 3px; bottom: 3px; background: #000; color: #fff; font-size: 12px; padding: 0 3px; }
+.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px 10px; }
+.image { min-width: 0; font-size: 12px; }
+.image > a:first-child { display: block; }
+.image img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bar); border: 1px solid var(--rule); }
+.image > a:first-child:hover img { outline: 2px solid var(--link); }
+.image span, .image .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.image .t { margin-top: 3px; }
+.image span { color: var(--muted); }
+nav.pages { margin: 24px 0 8px; display: flex; gap: 16px; align-items: baseline; font-size: 15px; }
+.home header { border: 0; background: none; padding-top: 18vh; }
+.home .bar { flex-direction: column; gap: 14px; }
+.home .logo { font-size: 44px; }
+.home .q { width: 100%; flex: none; }
+.home .tabs { justify-content: center; }
+.home .tabs > a.active { border-color: transparent; background: none; }
+.home .tabs details { margin-left: 0; }
+.home .providers { max-width: 640px; margin: 0 auto; }
+kbd { font: 12px monospace; border: 1px solid var(--rule); padding: 0 3px; }
+.hint { text-align: center; color: var(--muted); font-size: 13px; }
 </style>
 </head>
-<body>
-<main>
-<form action="/search" method="get">
-  <input type="search" name="q" value="{{.Query}}" placeholder="search" autofocus>
-  {{if ne .Category "web"}}<input type="hidden" name="c" value="{{.Category}}">{{end}}
-  <input type="text" name="p" value="{{.Providers}}" title="providers" aria-label="providers">
-  <button type="submit">調べる</button>
+<body{{if and (not .Query) (not .Error)}} class="home"{{end}}>
+<header>
+<form id="f" class="bar" action="/search" method="get">
+  <a class="logo" href="/" title="shiraberu">調べる</a>
+  <span class="q">
+    <input type="search" name="q" value="{{.Query}}" placeholder="search" aria-label="search"{{if not .Query}} autofocus{{end}} accesskey="s">
+    {{if ne .Category "web"}}<input type="hidden" name="c" value="{{.Category}}">{{end}}
+    <button type="submit">Search</button>
+  </span>
 </form>
-<div class="tabs">{{range .Tabs}}<a href="{{.URL}}"{{if .Active}} class="active"{{end}}>{{.Name}}</a>{{end}}</div>
+<div class="tabs">
+  {{range .Tabs}}<a href="{{.URL}}"{{if .Active}} class="active" aria-current="page"{{end}}>{{.Name}}</a>{{end}}
+  {{if .Available}}
+  <details>
+    <summary title="{{.Providers}}">providers ({{len .Selected}}/{{len .Available}})</summary>
+  </details>
+  {{end}}
+</div>
+</header>
+{{if .Available}}
+<div class="providers" id="providers" hidden>
+  <fieldset form="f">
+    {{range .Available}}<label><input type="checkbox" name="p" value="{{.}}" form="f"{{if index $.Selected .}} checked{{end}}> {{.}}</label>{{end}}
+  </fieldset>
+  <div class="actions">
+    <button type="submit" form="f">Search with selected</button>
+    <a href="#" data-check="all">all</a>
+    <a href="#" data-check="none">none</a>
+  </div>
+</div>
+{{end}}
+{{if or .Query .Error}}
+<main>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{if .Results}}<p class="status">{{len .Results}} results from {{.Providers}}</p>{{end}}
 {{if eq .Category "images"}}
 <div class="images">
 {{range .Results}}
   <div class="image">
     <a href="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.URL}}{{end}}" rel="noreferrer" title="{{.Title}}"><img src="{{if .Thumbnail}}{{.Thumbnail}}{{else}}{{.ImageURL}}{{end}}" alt="{{.Title}}" loading="lazy" referrerpolicy="no-referrer"></a>
-    <a href="{{.URL}}" rel="noreferrer"><span>{{.Title}}</span></a>
+    <a class="t" href="{{.URL}}" rel="noreferrer" title="{{.URL}}">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a>
     <span>{{if .Width}}{{.Width}}×{{.Height}} · {{end}}{{.Provider}}</span>
   </div>
 {{end}}
 </div>
 {{else}}
 {{range .Results}}
-<div class="result{{if .Thumbnail}} video{{end}}">
-  {{if .Thumbnail}}<a href="{{.URL}}" rel="noreferrer"><img src="{{.Thumbnail}}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>{{end}}
+<div class="result">
+  {{if .Thumbnail}}<a class="thumb" href="{{.URL}}" rel="noreferrer" tabindex="-1"><img src="{{.Thumbnail}}" alt="" loading="lazy" referrerpolicy="no-referrer">{{with .Duration}}<span class="dur">{{.}}</span>{{end}}</a>{{end}}
   <div>
-    <a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a>
-    <div class="url">{{.URL}} <span class="provider">· {{.Provider}}</span></div>
-    {{if or .Duration .Author (not .Published.IsZero)}}<div class="meta">{{with .Duration}}{{.}} · {{end}}{{with .Author}}{{.}} · {{end}}{{if not .Published.IsZero}}{{.Published.Format "2006-01-02"}}{{end}}</div>{{end}}
+    <h3><a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a></h3>
+    <div class="url" title="{{.URL}}">{{.URL}} <span class="src">- {{.Provider}}</span></div>
+    {{if or .Author (not .Published.IsZero)}}<div class="meta">{{with .Author}}{{.}}{{end}}{{if and .Author (not .Published.IsZero)}} · {{end}}{{if not .Published.IsZero}}{{.Published.Format "2006-01-02"}}{{end}}</div>{{end}}
     {{if .Description}}<p class="desc">{{.Description}}</p>{{end}}
   </div>
 </div>
 {{end}}
 {{end}}
 {{if or .PrevURL .NextURL}}
-<nav>
-  <span>{{if .PrevURL}}<a href="{{.PrevURL}}">← prev</a>{{end}}</span>
-  <span>{{if .NextURL}}<a href="{{.NextURL}}">next →</a>{{end}}</span>
+<nav class="pages">
+  {{if .PrevURL}}<a href="{{.PrevURL}}" rel="prev">« Previous</a>{{end}}
+  {{if .NextURL}}<a href="{{.NextURL}}" rel="next">Next »</a>{{end}}
 </nav>
 {{end}}
 </main>
+{{else}}
+<p class="hint">press <kbd>/</kbd> to focus search</p>
+{{end}}
+<script>
+(function () {
+  var d = document.querySelector('.tabs details'), p = document.getElementById('providers');
+  if (d && p) {
+    d.addEventListener('toggle', function () { p.hidden = !d.open; });
+    p.addEventListener('click', function (e) {
+      var v = e.target.getAttribute('data-check');
+      if (!v) return;
+      e.preventDefault();
+      p.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = v === 'all'; });
+    });
+  }
+  var q = document.querySelector('input[name=q]');
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+    e.preventDefault();
+    q.focus();
+    q.select();
+  });
+})();
+</script>
 </body>
 </html>
