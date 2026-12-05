@@ -45,6 +45,10 @@ func main() {
 	}
 	rateLimit := flag.Duration("r", time.Millisecond*200, "rate limit between requests (e.g., 200ms)")
 	enabledProviders := flag.String("p", "ddg", fmt.Sprintf("comma-separated providers (e.g, %s)", strings.Join(providers.All(), ",")))
+	categoryProviderFlags := map[providers.Category]*string{}
+	for _, c := range categories {
+		categoryProviderFlags[c] = flag.String("p-"+string(c), "", fmt.Sprintf("comma-separated providers for %s search, overrides -p (e.g., %s)", c, strings.Join(providers.Supporting(c), ",")))
+	}
 	minResults := flag.Int("min", 0, "minimum results per search")
 	maxResults := flag.Int("max", 0, "maximum results per search")
 	startFromPage := flag.Int("page", 0, "starting page number")
@@ -104,9 +108,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	providersExplicit := false
-	flag.Visit(func(f *flag.Flag) { providersExplicit = providersExplicit || f.Name == "p" })
-	providersList, err := resolveProviders(*enabledProviders, providersExplicit, cat)
+	visited := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+	defaults := map[providers.Category]providerDefault{}
+	for c, list := range categoryProviderFlags {
+		if visited["p-"+string(c)] {
+			defaults[c] = providerDefault{list: *list, explicit: true}
+		} else {
+			defaults[c] = providerDefault{list: *enabledProviders, explicit: visited["p"]}
+		}
+	}
+	providersList, err := resolveProviders(defaults[cat].list, defaults[cat].explicit, cat)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -128,13 +140,12 @@ func main() {
 
 	if *serveAddr != "" {
 		err := serve(ctx, *serveAddr, &server{
-			uiDir:             *uiDir,
-			opts:              opts,
-			defaultProviders:  *enabledProviders,
-			providersExplicit: providersExplicit,
-			minResults:        *minResults,
-			maxResults:        *maxResults,
-			timeout:           *timeout,
+			uiDir:            *uiDir,
+			opts:             opts,
+			defaultProviders: defaults,
+			minResults:       *minResults,
+			maxResults:       *maxResults,
+			timeout:          *timeout,
 		})
 		if err != nil {
 			log.Print(err)
@@ -216,6 +227,12 @@ func parseCategory(s string) (providers.Category, error) {
 // resolveProviders parses a comma-separated provider list. Unless the list was
 // set explicitly, providers that don't support the category are dropped, and if
 // none are left, all providers supporting it are used.
+// providerDefault is the default provider list of a category.
+type providerDefault struct {
+	list     string // comma-separated provider names
+	explicit bool   // set by the user: kept even if none of the providers support the category
+}
+
 func resolveProviders(list string, explicit bool, c providers.Category) ([]providers.SearchProvider, error) {
 	ps, err := parseProviders(list)
 	if err != nil || explicit {

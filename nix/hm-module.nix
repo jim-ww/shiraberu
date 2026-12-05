@@ -11,7 +11,14 @@ let
 
   args =
     [ "-serve=${cfg.address}" ]
-    ++ lib.optional (cfg.providers != null) "-p=${lib.concatStringsSep "," cfg.providers}"
+    ++ lib.concatMap (
+      name:
+      let
+        list = cfg.providers.${name};
+        flag = if name == "default" then "-p" else "-p-${name}";
+      in
+      lib.optional (list != null) "${flag}=${lib.concatStringsSep "," list}"
+    ) (builtins.attrNames cfg.providers)
     ++ lib.optional (cfg.timeout != null) "-t=${cfg.timeout}"
     ++ lib.optional (cfg.rateLimit != null) "-r=${cfg.rateLimit}"
     ++ lib.optional (cfg.minResults != null) "-min=${toString cfg.minResults}"
@@ -40,21 +47,38 @@ in
       description = "Address the web UI and JSON API listen on.";
     };
 
-    providers = mkOption {
-      type = types.nullOr (types.listOf types.str);
-      default = null;
-      example = [
-        "ddg"
-        "brave"
-        "bing"
-        "commons"
-        "invidious"
-      ];
-      description = ''
-        Default providers. Providers that don't support the selected category
-        are skipped. `null` uses shiraberu's default.
-      '';
-    };
+    providers =
+      let
+        providerList =
+          desc: example:
+          mkOption {
+            type = types.nullOr (types.listOf types.str);
+            default = null;
+            inherit example;
+            description = desc;
+          };
+      in
+      {
+        default = providerList ''
+          Providers for categories without their own list. Providers that
+          don't support a category are skipped. `null` uses shiraberu's default.
+        '' [ "ddg" ];
+        web = providerList "Providers for web search, overrides `default`." [
+          "ddg"
+          "brave"
+          "bing"
+        ];
+        images = providerList "Providers for image search, overrides `default`." [
+          "bing"
+          "commons"
+          "openverse"
+        ];
+        videos = providerList "Providers for video search, overrides `default`." [
+          "invidious"
+          "sepiasearch"
+          "odysee"
+        ];
+      };
 
     timeout = mkOption {
       type = types.nullOr types.str;

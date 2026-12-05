@@ -51,6 +51,8 @@ Flags:
                      videos: bing, ddg, yandex, commons, archive, sepiasearch, odysee, bitchute,
                              invidious, piped, niconico, bilibili, dailymotion, 9gag,
                              reddit, lemmy, gab, minds, tumblr
+  -p-web, -p-images, -p-videos string
+                     providers for one category, overrides -p
   -c string          search category: web, images or videos (default "web")
                      without -p, providers that don't support the category are skipped
   -f string          output format: plaintext or json (default "plaintext")
@@ -202,7 +204,12 @@ sudo mv shiraberu /usr/local/bin/
   services.shiraberu = {
     enable = true;
     address = "127.0.0.1:7777";
-    providers = [ "ddg" "brave" "bing" "commons" "invidious" ];
+    providers = {
+      web = [ "ddg" "brave" "bing" ];
+      images = [ "bing" "commons" "openverse" ];
+      videos = [ "invidious" "sepiasearch" ];
+      # default = [ "ddg" ];  # for categories without their own list
+    };
     timeout = "10s";
     cache.ttl = "1h";
     # ui = ./shiraberu-ui;  # custom search.html / read.html

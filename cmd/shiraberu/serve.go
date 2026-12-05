@@ -49,16 +49,15 @@ var (
 const defaultServeTimeout = 15 * time.Second
 
 type server struct {
-	uiDir             string
-	searchTmpl        *template.Template
-	readTmpl          *template.Template
-	client            *providers.HTTPClient
-	opts              []shiraberu.Option
-	defaultProviders  string
-	providersExplicit bool
-	minResults        int
-	maxResults        int
-	timeout           time.Duration
+	uiDir            string
+	searchTmpl       *template.Template
+	readTmpl         *template.Template
+	client           *providers.HTTPClient
+	opts             []shiraberu.Option
+	defaultProviders map[providers.Category]providerDefault
+	minResults       int
+	maxResults       int
+	timeout          time.Duration
 }
 
 // searchPage is the data passed to search.html.
@@ -184,9 +183,10 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	providersParam := strings.Join(q["p"], ",")
-	explicit := providersParam != "" || s.providersExplicit
+	def := s.defaultProviders[cat]
+	explicit := providersParam != "" || def.explicit
 	if providersParam == "" {
-		providersParam = s.defaultProviders
+		providersParam = def.list
 	}
 	providersList, err := resolveProviders(providersParam, explicit, cat)
 	if err != nil {
