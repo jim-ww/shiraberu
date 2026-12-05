@@ -28,6 +28,11 @@ header { position: relative; padding: 10px 12px 0; border-bottom: 1px solid var(
 .tabs summary::-webkit-details-marker { display: none; }
 .tabs summary::after { content: " +"; }
 .tabs details[open] summary::after { content: " \2212"; }
+.view { margin-left: auto; display: flex; gap: 2px; }
+.view input { position: absolute; opacity: 0; pointer-events: none; }
+.view label { padding: 3px 10px; color: var(--link); cursor: pointer; }
+.view input:checked + label { color: var(--fg); font-weight: bold; cursor: default; }
+.view input:focus-visible + label { outline: 2px solid var(--link); }
 .providers { position: absolute; left: 0; right: 0; top: 100%; z-index: 1; padding: 8px 12px; background: var(--bar); border-bottom: 1px solid var(--rule); font-size: 14px; }
 .providers fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 2px 12px; }
 .providers label { white-space: nowrap; }
@@ -54,6 +59,13 @@ main > .error, main > .status, main > .failed { order: -1; }
 .meta { color: var(--muted); font-size: 13px; }
 .thumb { flex-shrink: 0; align-self: flex-start; position: relative; display: block; }
 .thumb img { display: block; width: 160px; aspect-ratio: 16/9; object-fit: cover; background: var(--bar); border: 1px solid var(--rule); }
+body:has(#view-grid:checked) main { max-width: none; }
+body:has(#view-grid:checked) .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px 14px; align-items: start; }
+body:has(#view-grid:checked) .result { flex-direction: column; gap: 6px; margin: 0; }
+body:has(#view-grid:checked) .thumb { align-self: stretch; }
+body:has(#view-grid:checked) .thumb img { width: 100%; box-sizing: border-box; }
+body:has(#view-grid:checked) .result h3 { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+body:has(#view-grid:checked) .desc { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .thumb .dur { position: absolute; right: 3px; bottom: 3px; background: #000; color: #fff; font-size: 12px; padding: 0 3px; }
 .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 10px; }
 .image { min-width: 0; font-size: 12px; }
@@ -97,6 +109,12 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
       <button type="submit" form="f" name="sel" value="none">Unselect all</button>
     </div>
   </details>
+  {{end}}
+  {{if and .Query (eq .Category "videos")}}
+  <span class="view">
+    <input type="radio" id="view-list" name="view" value="list" form="f"{{if not .Grid}} checked{{end}}><label for="view-list">list</label>
+    <input type="radio" id="view-grid" name="view" value="grid" form="f"{{if .Grid}} checked{{end}}><label for="view-grid">grid</label>
+  </span>
   {{end}}
 </div>
 </header>

@@ -78,6 +78,7 @@ type searchPage struct {
 	AllURL    string                   // link to the query with all providers of the category, empty if already used
 	Picking   bool                     // providers are being chosen: none selected and no search made
 	PrevURL   string                   // link to previous page, empty if none
+	Grid      bool                     // results are shown as a grid instead of a list
 }
 
 type pageLink struct {
@@ -145,6 +146,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(q.Get("page"))
 	page = max(page, 0)
 	asJSON := q.Get("f") == "json"
+	grid := viewGrid(w, r)
 
 	fail := func(data searchPage, err error) {
 		if asJSON {
@@ -166,6 +168,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Category:  string(cat),
 		Available: providers.Supporting(cat),
 		Page:      page,
+		Grid:      grid,
 	}
 	for _, c := range categories {
 		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0), Active: c == cat})
@@ -273,6 +276,21 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderHTML(w, data)
+}
+
+// viewGrid reports whether results should be shown as a grid. The view
+// parameter, if given, is remembered in a cookie for later pages.
+func viewGrid(w http.ResponseWriter, r *http.Request) bool {
+	view := r.URL.Query().Get("view")
+	switch view {
+	case "list", "grid":
+		http.SetCookie(w, &http.Cookie{Name: "view", Value: view, Path: "/", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode})
+	default:
+		if c, err := r.Cookie("view"); err == nil {
+			view = c.Value
+		}
+	}
+	return view == "grid"
 }
 
 // resultItem is the data passed to the "result" block of search.html.
