@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{with crumbs .URL}}{{.Host}}{{range .Path}} › {{.}}{{end}}{{end}} - shiraberu</title>
+<style>
+:root { color-scheme: light dark; --bg: #fff; --fg: #000; --muted: #555; --link: #00c; --visited: #551a8b; --url: #060; --rule: #999; --bar: #eee; --hl: #ffc; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111; --fg: #ddd; --muted: #999; --link: #8af; --visited: #c9f; --url: #6c6; --rule: #555; --bar: #222; --hl: #332; }
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 Georgia, "Times New Roman", "Liberation Serif", serif; }
+a { color: var(--link); }
+a:visited { color: var(--visited); }
+header { padding: 8px 12px; border-bottom: 1px solid var(--rule); background: var(--bar); font: 14px/1.35 Arial, Helvetica, "Liberation Sans", sans-serif; display: flex; gap: 10px; align-items: baseline; }
+.logo { font-size: 18px; font-weight: bold; color: var(--fg) !important; text-decoration: none; }
+header .url { color: var(--url); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+article { max-width: 70ch; padding: 12px 16px 48px; overflow-wrap: anywhere; }
+article img { max-width: 100%; height: auto; }
+article pre { overflow-x: auto; background: var(--bar); padding: 8px; font-size: 14px; }
+article code { font-size: 14px; }
+article table { border-collapse: collapse; }
+article th, article td { border: 1px solid var(--rule); padding: 2px 6px; }
+article blockquote { margin-left: 0; padding-left: 12px; border-left: 3px solid var(--rule); color: var(--muted); }
+.error { background: var(--hl); border: 1px solid var(--rule); padding: 6px 8px; font-family: Arial, Helvetica, sans-serif; }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/">調べる</a>
+  <a class="url" href="{{.URL}}" rel="noreferrer" title="open original">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}}</a>
+</header>
+<article>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{.Content}}
+</article>
+</body>
+</html>

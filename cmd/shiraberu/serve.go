@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -20,10 +21,15 @@ import (
 
 	"github.com/jim-ww/shiraberu"
 	"github.com/jim-ww/shiraberu/providers"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
 )
 
 //go:embed templates/search.html
 var searchHTML string
+
+//go:embed templates/read.html
+var readHTML string
 
 //go:embed templates/opensearch.xml
 var openSearchXML string
@@ -31,6 +37,7 @@ var openSearchXML string
 var (
 	templateFuncs  = template.FuncMap{"crumbs": crumbs}
 	searchTmpl     = template.Must(template.New("search").Funcs(templateFuncs).Parse(searchHTML))
+	readTmpl       = template.Must(template.New("read").Funcs(templateFuncs).Parse(readHTML))
 	openSearchTmpl = texttemplate.Must(texttemplate.New("opensearch").
 			Funcs(texttemplate.FuncMap{"xml": template.HTMLEscapeString}).
 			Parse(openSearchXML))
@@ -41,6 +48,8 @@ const defaultServeTimeout = 15 * time.Second
 type server struct {
 	uiDir             string
 	searchTmpl        *template.Template
+	readTmpl          *template.Template
+	client            *providers.HTTPClient
 	opts              []shiraberu.Option
 	defaultProviders  string
 	providersExplicit bool
@@ -82,17 +91,14 @@ type tab struct {
 var categories = []providers.Category{providers.CategoryWeb, providers.CategoryImages, providers.CategoryVideos}
 
 func serve(ctx context.Context, addr string, s *server) error {
-	s.searchTmpl = searchTmpl
-	if s.uiDir != "" {
-		custom := filepath.Join(s.uiDir, "search.html")
-		if _, err := os.Stat(custom); err == nil {
-			tmpl, err := template.New("search.html").Funcs(templateFuncs).ParseFiles(custom)
-			if err != nil {
-				return fmt.Errorf("parse custom template: %w", err)
-			}
-			s.searchTmpl = tmpl
-		}
+	var err error
+	if s.searchTmpl, err = loadTemplate(s.uiDir, "search.html", searchTmpl); err != nil {
+		return err
 	}
+	if s.readTmpl, err = loadTemplate(s.uiDir, "read.html", readTmpl); err != nil {
+		return err
+	}
+	s.client = providers.NewHTTPClient()
 
 	mux := http.NewServeMux()
 	if s.uiDir != "" {
@@ -100,6 +106,7 @@ func serve(ctx context.Context, addr string, s *server) error {
 	}
 	mux.HandleFunc("GET /{$}", s.handleSearch)
 	mux.HandleFunc("GET /search", s.handleSearch)
+	mux.HandleFunc("GET /read", s.handleRead)
 	mux.HandleFunc("GET /opensearch.xml", s.handleOpenSearch)
 
 	srv := &http.Server{
@@ -186,11 +193,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	timeout := s.timeout
-	if timeout <= 0 {
-		timeout = defaultServeTimeout
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), timeout)
+	ctx, cancel := context.WithTimeout(r.Context(), s.timeoutOrDefault())
 	defer cancel()
 
 	req := shiraberu.SearchRequest{
@@ -249,11 +252,74 @@ func (s *server) renderHTML(w http.ResponseWriter, data searchPage) {
 	}
 }
 
+// readPage is the data passed to read.html.
+type readPage struct {
+	URL     string        // page URL
+	Content template.HTML // page content converted to HTML
+	Error   string        // error message, if any
+}
+
+func (s *server) handleRead(w http.ResponseWriter, r *http.Request) {
+	data := readPage{URL: r.URL.Query().Get("url")}
+	if u, err := url.Parse(data.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		data.Error = "url must be an http or https link"
+	} else {
+		ctx, cancel := context.WithTimeout(r.Context(), s.timeoutOrDefault())
+		defer cancel()
+		data.Content, err = readURL(ctx, s.client, data.URL)
+		if err != nil {
+			data.Error = err.Error()
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src * data:; style-src 'unsafe-inline'")
+	if err := s.readTmpl.Execute(w, data); err != nil {
+		log.Println("render read page:", err)
+	}
+}
+
+// readURL fetches a page and renders its content as HTML. Raw HTML and
+// unsafe links are dropped by goldmark.
+func readURL(ctx context.Context, client *providers.HTTPClient, pageURL string) (template.HTML, error) {
+	md, err := shiraberu.FetchURLAsMarkdown(ctx, client, pageURL)
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	if err := goldmark.New(goldmark.WithExtensions(extension.GFM)).Convert([]byte(md), &buf); err != nil {
+		return "", fmt.Errorf("render markdown: %w", err)
+	}
+	return template.HTML(buf.String()), nil
+}
+
+// loadTemplate returns the template name from dir if it exists, else fallback.
+func loadTemplate(dir, name string, fallback *template.Template) (*template.Template, error) {
+	if dir == "" {
+		return fallback, nil
+	}
+	path := filepath.Join(dir, name)
+	if _, err := os.Stat(path); err != nil {
+		return fallback, nil
+	}
+	tmpl, err := template.New(name).Funcs(templateFuncs).ParseFiles(path)
+	if err != nil {
+		return nil, fmt.Errorf("parse custom template: %w", err)
+	}
+	return tmpl, nil
+}
+
 func (s *server) handleOpenSearch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/opensearchdescription+xml")
 	if err := openSearchTmpl.Execute(w, map[string]string{"Base": "http://" + r.Host}); err != nil {
 		log.Println("render opensearch:", err)
 	}
+}
+
+func (s *server) timeoutOrDefault() time.Duration {
+	if s.timeout > 0 {
+		return s.timeout
+	}
+	return defaultServeTimeout
 }
 
 func pageURL(query, providersParam string, cat providers.Category, page int) string {

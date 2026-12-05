@@ -43,6 +43,7 @@ main { padding: 12px; max-width: {{if eq .Category "images"}}none{{else}}680px{{
 .url { color: var(--url); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .url b { font-weight: bold; }
 .url .src { color: var(--muted); }
+.url .src a { color: var(--muted); }
 .desc { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .meta { color: var(--muted); font-size: 13px; }
 .thumb { flex-shrink: 0; align-self: flex-start; position: relative; display: block; }
@@ -113,7 +114,7 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
   {{if .Thumbnail}}<a class="thumb" href="{{.URL}}" rel="noreferrer" tabindex="-1"><img src="{{.Thumbnail}}" alt="" loading="lazy" referrerpolicy="no-referrer">{{with .Duration}}<span class="dur">{{.}}</span>{{end}}</a>{{end}}
   <div>
     <h3><a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a></h3>
-    <div class="url" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}} <span class="src">- {{.Provider}}</span></div>
+    <div class="url" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}} <span class="src">- {{.Provider}}{{if eq $.Category "web"}} - <a href="/read?url={{.URL}}">text</a>{{end}}</span></div>
     {{if or .Author (not .Published.IsZero)}}<div class="meta">{{with .Author}}{{.}}{{end}}{{if and .Author (not .Published.IsZero)}} · {{end}}{{if not .Published.IsZero}}{{.Published.Format "2006-01-02"}}{{end}}</div>{{end}}
     {{if .Description}}<p class="desc">{{.Description}}</p>{{end}}
   </div>

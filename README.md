@@ -102,6 +102,7 @@ shiraberu -serve 127.0.0.1:7777 -ui ~/.config/shiraberu/ui
 ```
 
 - `search.html` in that directory replaces the built-in page. It is a Go [`html/template`](https://pkg.go.dev/html/template); start from [the built-in one](cmd/shiraberu/templates/search.html).
+- `read.html` replaces the text view at `/read?url=...`, which shows a page's content as plain HTML. Its fields are `.URL`, `.Content` and `.Error`.
 - Every file in the directory is served under `/ui/` (e.g. `/ui/style.css`).
 
 Template data:
