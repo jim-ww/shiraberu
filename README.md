@@ -122,6 +122,8 @@ Template data:
 | `.NextURL`   | link to next page, empty if none                         |
 | `.PrevURL`   | link to previous page, empty if none                     |
 
+Template functions: `crumbs URL` splits a URL for display into `.Host` (without `www.`) and `.Path` (decoded path segments).
+
 For a fully custom frontend, use the JSON API (`/search?q=...&f=json`) instead.
 
 Fetch a page and print it as GitHub-flavored markdown:

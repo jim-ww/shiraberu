@@ -29,7 +29,8 @@ var searchHTML string
 var openSearchXML string
 
 var (
-	searchTmpl     = template.Must(template.New("search").Parse(searchHTML))
+	templateFuncs  = template.FuncMap{"crumbs": crumbs}
+	searchTmpl     = template.Must(template.New("search").Funcs(templateFuncs).Parse(searchHTML))
 	openSearchTmpl = texttemplate.Must(texttemplate.New("opensearch").
 			Funcs(texttemplate.FuncMap{"xml": template.HTMLEscapeString}).
 			Parse(openSearchXML))
@@ -78,7 +79,7 @@ func serve(ctx context.Context, addr string, s *server) error {
 	if s.uiDir != "" {
 		custom := filepath.Join(s.uiDir, "search.html")
 		if _, err := os.Stat(custom); err == nil {
-			tmpl, err := template.ParseFiles(custom)
+			tmpl, err := template.New("search.html").Funcs(templateFuncs).ParseFiles(custom)
 			if err != nil {
 				return fmt.Errorf("parse custom template: %w", err)
 			}
@@ -253,4 +254,28 @@ func pageURL(query, providersParam string, cat providers.Category, page int) str
 		v.Set("page", strconv.Itoa(page))
 	}
 	return "/search?" + v.Encode()
+}
+
+// urlCrumbs is a URL split for display: host without "www." and decoded path segments.
+type urlCrumbs struct {
+	Host string
+	Path []string
+}
+
+func crumbs(rawURL string) urlCrumbs {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return urlCrumbs{Host: rawURL}
+	}
+	c := urlCrumbs{Host: strings.TrimPrefix(u.Host, "www.")}
+	for seg := range strings.SplitSeq(u.Path, "/") {
+		if seg == "" {
+			continue
+		}
+		if dec, err := url.PathUnescape(seg); err == nil {
+			seg = dec
+		}
+		c.Path = append(c.Path, seg)
+	}
+	return c
 }
