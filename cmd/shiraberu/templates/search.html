@@ -63,7 +63,9 @@ main > .error, main > .status, main > .failed { order: -1; }
 .result .src a { position: relative; z-index: 1; }
 .result:hover { background: var(--bar); box-shadow: 0 0 0 6px var(--bar); }
 .result h3 { font-size: 17px; font-weight: normal; margin: 0; overflow-wrap: anywhere; }
-.url { color: var(--url); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.url { display: flex; gap: .3em; color: var(--url); font-size: 13px; white-space: nowrap; }
+.crumbs { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.url .src { flex-shrink: 0; }
 .url b { font-weight: bold; }
 .url .src, .url .src a { color: var(--muted); }
 .desc { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
@@ -82,9 +84,9 @@ main > .error, main > .status, main > .failed { order: -1; }
 .image > a:first-child { display: block; }
 .image img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bar); border-radius: 4px; }
 .image > a:first-child:hover img { outline: 2px solid var(--link); }
-.image span, .image .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.image > span, .image .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .image .t { margin-top: 4px; }
-.image span, .image span a { color: var(--muted); }
+.image > span, .image > span a { color: var(--muted); }
 nav.pages { margin: 28px 0 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 nav.pages button, nav.pages b { min-width: 34px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 4px; text-align: center; box-sizing: border-box; }
 nav.pages button { background: none; color: var(--link); }
@@ -156,17 +158,17 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
 
 {{define "result"}}
 {{if eq .Category "images"}}
-  <div class="image">
+  <div class="image" id="r{{.Index}}">
     <a href="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.URL}}{{end}}" rel="noreferrer" title="{{.Title}}"><img src="{{if .Thumbnail}}{{.Thumbnail}}{{else}}{{.ImageURL}}{{end}}" alt="{{.Title}}" loading="lazy" referrerpolicy="no-referrer"></a>
     <a class="t" href="{{.URL}}" rel="noreferrer" title="{{.URL}}">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a>
-    <span>{{if .Width}}{{.Width}}×{{.Height}} · {{end}}{{(crumbs .URL).Host}} · <a href="/search?q={{.Query}}&amp;c={{.Category}}&amp;p={{.Provider}}" title="search only {{.Provider}}">{{.Provider}}</a></span>
+    <span>{{if .Width}}{{.Width}}×{{.Height}} · {{end}}{{(crumbs .URL).Host}} · <a href="/search?q={{.Query}}&amp;c={{.Category}}&amp;p={{.Provider}}" title="search only {{.Provider}}">{{.Provider}}</a><span class="also">{{range .AlsoFrom}}, {{.}}{{end}}</span></span>
   </div>
 {{else}}
-<div class="result">
+<div class="result" id="r{{.Index}}">
   {{if .Thumbnail}}<a class="thumb" href="{{.URL}}" rel="noreferrer" tabindex="-1"><img src="{{.Thumbnail}}" alt="" loading="lazy" referrerpolicy="no-referrer">{{with .Duration}}<span class="dur">{{.}}</span>{{end}}</a>{{end}}
   <div>
     <h3><a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a></h3>
-    <div class="url" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}} <span class="src">- <a href="/search?q={{.Query}}{{if ne .Category "web"}}&amp;c={{.Category}}{{end}}&amp;p={{.Provider}}" title="search only {{.Provider}}">{{.Provider}}</a>{{if eq .Category "web"}} - <a href="/read?url={{.URL}}">text</a> - <a href="https://web.archive.org/web/{{.URL}}" rel="noreferrer">archive</a>{{end}}</span></div>
+    <div class="url"><span class="crumbs" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}}</span> <span class="src">- <a href="/search?q={{.Query}}{{if ne .Category "web"}}&amp;c={{.Category}}{{end}}&amp;p={{.Provider}}" title="search only {{.Provider}}">{{.Provider}}</a><span class="also">{{range .AlsoFrom}}, {{.}}{{end}}</span>{{if eq .Category "web"}} - <a href="/read?url={{.URL}}">text</a> - <a href="https://web.archive.org/web/{{.URL}}" rel="noreferrer">archive</a>{{end}}</span></div>
     {{if or .Author (not .Published.IsZero)}}<div class="meta">{{with .Author}}{{.}}{{end}}{{if and .Author (not .Published.IsZero)}} · {{end}}{{if not .Published.IsZero}}{{.Published.Format "2006-01-02"}}{{end}}</div>{{end}}
     {{if .Description}}<p class="desc">{{.Description}}</p>{{end}}
   </div>
@@ -177,7 +179,8 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
 {{define "foot"}}
 {{if or .Query .Error}}
 </div>
-<style>.loading { display: none; }</style>
+<style>.loading { display: none; }{{range .LateAlso}}
+#r{{.Index}} .also::after { content: ", {{.Names}}"; }{{end}}</style>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 {{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}{{if gt (len .Counts) 1}}{{range .Counts}} · {{.Name}} {{.N}}{{end}}{{end}}</p>
 {{else if .Picking}}<p class="status">Select providers above, then apply.</p>

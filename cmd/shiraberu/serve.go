@@ -74,6 +74,7 @@ type searchPage struct {
 	Failed    map[string]string        // errors of providers that failed, keyed by name
 	Elapsed   string                   // search duration, e.g. "0.84s"
 	Counts    []providerCount          // results per provider, in provider order, only those with results
+	LateAlso  []lateAlso               // other providers found for results already streamed
 	NextURL   string                   // link to next page, empty if none
 	Pages     []pageLink               // links to nearby pages, including the current one
 	PrevPage  int                      // page parameter of the previous page
@@ -84,6 +85,12 @@ type searchPage struct {
 	Grid      bool                     // results are shown as a grid instead of a list
 	GridURL   string                   // link to the current page shown as a grid
 	ListURL   string                   // link to the current page shown as a list
+}
+
+// lateAlso lists the other providers of a streamed result, found after it was sent.
+type lateAlso struct {
+	Index int    // index of the result, as in resultItem
+	Names string // comma-separated provider names
 }
 
 type providerCount struct {
@@ -255,11 +262,15 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := append(append([]shiraberu.Option{}, s.opts...), shiraberu.WithProviders(providersList...))
 	streaming := !asJSON && s.streams()
+	type sent struct{ index, also int } // position of a streamed result and its number of AlsoFrom when sent
+	streamed := map[string]sent{}       // by resultKey
 	if streaming {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		s.render(w, "head", data)
 		opts = append(opts, shiraberu.WithOnResult(func(r providers.SearchResult) {
-			s.render(w, "result", resultItem{r, data.Category, data.Query})
+			i := len(streamed)
+			streamed[resultKey(r)] = sent{i, len(r.AlsoFrom)}
+			s.render(w, "result", resultItem{r, data.Category, data.Query, i})
 		}))
 	}
 	start := time.Now()
@@ -285,6 +296,11 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 
 	data.Results = resp.Results
 	data.Counts = countByProvider(resp.Results, names)
+	for _, r := range resp.Results {
+		if sr, ok := streamed[resultKey(r)]; ok && len(r.AlsoFrom) > sr.also {
+			data.LateAlso = append(data.LateAlso, lateAlso{sr.index, strings.Join(r.AlsoFrom[sr.also:], ", ")})
+		}
+	}
 	if len(providersList) < len(data.Available) {
 		data.AllURL = pageURL(query, strings.Join(data.Available, ","), cat, 0)
 	}
@@ -336,6 +352,12 @@ type resultItem struct {
 	providers.SearchResult
 	Category string // current category: web, images or videos
 	Query    string // current query
+	Index    int    // position of the result on the page, starting at 0
+}
+
+// resultKey identifies a result among those of a search.
+func resultKey(r providers.SearchResult) string {
+	return r.URL + "\x00" + r.ImageURL
 }
 
 // streams reports whether search.html defines the blocks needed to send
@@ -362,8 +384,8 @@ func (s *server) renderHTML(w http.ResponseWriter, data searchPage) {
 		return
 	}
 	s.render(w, "head", data)
-	for _, r := range data.Results {
-		s.render(w, "result", resultItem{r, data.Category, data.Query})
+	for i, r := range data.Results {
+		s.render(w, "result", resultItem{r, data.Category, data.Query, i})
 	}
 	s.render(w, "foot", data)
 }
