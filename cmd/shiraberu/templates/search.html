@@ -47,6 +47,8 @@ main { padding: 14px 16px; max-width: {{if or (eq .Category "images") (and .Grid
 /* rendered after the streamed results, shown above them */
 main > .error, main > .status, main > .failed { order: -1; }
 .loading, .status { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.status a { color: var(--muted); }
+.status.empty a { color: var(--link); }
 .status.empty { color: var(--fg); font-size: 15px; }
 .empty span + span::before { content: "· "; color: var(--muted); }
 .failed { color: var(--muted); font-size: 13px; margin: -10px 0 14px; }
@@ -182,7 +184,7 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
 <style>.loading { display: none; }{{range .LateAlso}}
 #r{{.Index}} .also::after { content: ", {{.Names}}"; }{{end}}</style>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-{{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}{{if gt (len .Counts) 1}}{{range .Counts}} · {{.Name}} {{.N}}{{end}}{{end}}</p>
+{{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}{{if gt (len .Counts) 1}}{{range .Counts}} · {{.Name}} {{.N}}{{end}}{{end}} · <a href="{{.JSONURL}}">json</a></p>
 {{else if .Picking}}<p class="status">Select providers above, then apply.</p>
 {{else if and .Query (not .Error)}}<p class="status empty">No results for “{{.Query}}”. Try: {{with .AllURL}}<span><a href="{{.}}">all providers</a></span>{{end}}{{range .Tabs}}{{if not .Active}} <span><a href="{{.URL}}">{{.Name}}</a></span>{{end}}{{end}}</p>{{end}}
 {{if .Failed}}<details class="failed"><summary>{{len .Failed}} provider{{if gt (len .Failed) 1}}s{{end}} failed</summary><ul>{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b>: {{$err}}</li>{{end}}</ul></details>{{end}}

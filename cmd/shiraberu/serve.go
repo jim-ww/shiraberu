@@ -85,6 +85,7 @@ type searchPage struct {
 	Grid      bool                     // results are shown as a grid instead of a list
 	GridURL   string                   // link to the current page shown as a grid
 	ListURL   string                   // link to the current page shown as a list
+	JSONURL   string                   // link to the current page as JSON
 }
 
 // lateAlso lists the other providers of a streamed result, found after it was sent.
@@ -203,8 +204,9 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Available: providers.Supporting(cat),
 		Page:      page,
 		Grid:      grid,
-		GridURL:   withView(r.URL, "grid"),
-		ListURL:   withView(r.URL, "list"),
+		GridURL:   withParam(r.URL, "view", "grid"),
+		ListURL:   withParam(r.URL, "view", "list"),
+		JSONURL:   withParam(r.URL, "f", "json"),
 	}
 	for _, c := range categories {
 		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0), Active: c == cat})
@@ -340,10 +342,10 @@ func viewGrid(w http.ResponseWriter, r *http.Request) bool {
 	return view != "list"
 }
 
-// withView returns u as a path and query with the view parameter set.
-func withView(u *url.URL, view string) string {
+// withParam returns u as a path and query with the parameter key set to value.
+func withParam(u *url.URL, key, value string) string {
 	q := u.Query()
-	q.Set("view", view)
+	q.Set(key, value)
 	return u.Path + "?" + q.Encode()
 }
 
