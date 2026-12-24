@@ -38,7 +38,7 @@ var faviconSVG []byte
 var openSearchXML string
 
 var (
-	templateFuncs  = template.FuncMap{"crumbs": crumbs}
+	templateFuncs  = template.FuncMap{"crumbs": crumbs, "add": func(a, b int) int { return a + b }}
 	searchTmpl     = template.Must(template.New("search").Funcs(templateFuncs).Parse(searchHTML))
 	readTmpl       = template.Must(template.New("read").Funcs(templateFuncs).Parse(readHTML))
 	openSearchTmpl = texttemplate.Must(texttemplate.New("opensearch").

@@ -89,6 +89,17 @@ main > .error, main > .status, main > .failed { order: -1; }
 .image > span, .image .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .image .t { margin-top: 4px; }
 .image > span, .image > span a { color: var(--muted); }
+.lightbox { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.88); align-items: center; justify-content: center; font-size: 14px; }
+.lightbox:target { display: flex; }
+.lightbox .backdrop { position: absolute; inset: 0; }
+.lightbox figure { position: relative; margin: 0; max-width: 90vw; text-align: center; }
+.image .lightbox img { width: auto; max-width: 90vw; max-height: 80vh; aspect-ratio: auto; object-fit: contain; background: none; border-radius: 0; outline: 0; margin: 0 auto; }
+.lightbox figcaption { margin-top: 8px; color: #bbb; overflow-wrap: anywhere; }
+.lightbox figcaption a { color: #9bf; }
+.lightbox .prev, .lightbox .next, .lightbox .close { position: absolute; padding: 12px 18px; color: #fff; font-size: 40px; line-height: 1; text-decoration: none; }
+.lightbox .prev { left: 0; top: 50%; transform: translateY(-50%); }
+.lightbox .next { right: 0; top: 50%; transform: translateY(-50%); }
+.lightbox .close { right: 0; top: 0; font-size: 32px; }
 nav.pages { margin: 28px 0 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 nav.pages button, nav.pages b { min-width: 34px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 4px; text-align: center; box-sizing: border-box; }
 nav.pages button { background: none; color: var(--link); }
@@ -161,9 +172,23 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
 {{define "result"}}
 {{if eq .Category "images"}}
   <div class="image" id="r{{.Index}}">
-    <a href="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.URL}}{{end}}" rel="noreferrer" title="{{.Title}}"><img src="{{if .Thumbnail}}{{.Thumbnail}}{{else}}{{.ImageURL}}{{end}}" alt="{{.Title}}" loading="lazy" referrerpolicy="no-referrer"></a>
+    <a href="#v{{.Index}}" title="{{.Title}}"><img src="{{if .Thumbnail}}{{.Thumbnail}}{{else}}{{.ImageURL}}{{end}}" alt="{{.Title}}" loading="lazy" referrerpolicy="no-referrer"></a>
     <a class="t" href="{{.URL}}" rel="noreferrer" title="{{.URL}}">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a>
     <span>{{if .Width}}{{.Width}}×{{.Height}} · {{end}}{{(crumbs .URL).Host}} · <a href="/search?q={{.Query}}&amp;c={{.Category}}&amp;p={{.Provider}}" title="search only {{.Provider}}">{{.Provider}}</a><span class="also">{{range .AlsoFrom}}, {{.}}{{end}}</span></span>
+    <div class="lightbox" id="v{{.Index}}">
+      <a class="backdrop" href="#-" tabindex="-1" aria-label="close"></a>
+      <figure>
+        <a href="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.URL}}{{end}}" rel="noreferrer"><img src="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.Thumbnail}}{{end}}" alt="{{.Title}}" loading="lazy" referrerpolicy="no-referrer"></a>
+        <figcaption>
+          <a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a><br>
+          {{if .Width}}{{.Width}}×{{.Height}} · {{end}}{{(crumbs .URL).Host}} · {{.Provider}}{{range .AlsoFrom}}, {{.}}{{end}}
+          · {{if .ImageURL}}<a href="{{.ImageURL}}" rel="noreferrer">open image</a> · {{end}}<a href="{{.URL}}" rel="noreferrer">visit page</a>
+        </figcaption>
+      </figure>
+      {{if .Index}}<a class="prev" href="#v{{add .Index -1}}" aria-label="previous">‹</a>{{end}}
+      <a class="next" href="#v{{add .Index 1}}" aria-label="next">›</a>
+      <a class="close" href="#-" aria-label="close">×</a>
+    </div>
   </div>
 {{else}}
 <div class="result" id="r{{.Index}}">
