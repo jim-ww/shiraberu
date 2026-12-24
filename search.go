@@ -32,6 +32,7 @@ type SearchRequest struct {
 	cache           providers.Cache
 	debug           bool
 	onResult        func(providers.SearchResult)
+	block, boost    []string // domain patterns, see WithDomainRules
 }
 
 type SearchResponse struct {
@@ -93,7 +94,7 @@ func WithDebugLogging() Option {
 
 func cacheKey(req SearchRequest, providers []string) string {
 	encodedQuery := base64.StdEncoding.EncodeToString([]byte(strings.ToLower(req.Query)))
-	return fmt.Sprintf("category:%s|page:%d|min:%d|max:%d|providers:%s|query:%s", req.Category, req.StartFromPage, req.MinResults, req.MaxResults, strings.Join(providers, ","), encodedQuery)
+	return fmt.Sprintf("category:%s|page:%d|min:%d|max:%d|providers:%s|block:%s|boost:%s|query:%s", req.Category, req.StartFromPage, req.MinResults, req.MaxResults, strings.Join(providers, ","), strings.Join(req.block, ","), strings.Join(req.boost, ","), encodedQuery)
 }
 
 func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchResponse, error) {
@@ -234,6 +235,10 @@ OUTER:
 				go queryPage(page)
 				continue
 			}
+			if matchDomain(req.block, v.URL) {
+				continue
+			}
+			v.Boosted = matchDomain(req.boost, v.URL)
 			key := v.URL
 			if v.ImageURL != "" {
 				key = v.ImageURL
@@ -267,6 +272,12 @@ OUTER:
 	}
 	errsMu.Unlock()
 	resp.Results = slices.SortedStableFunc(maps.Values(results), func(a, b providers.SearchResult) int {
+		if a.Boosted != b.Boosted {
+			if a.Boosted {
+				return -1
+			}
+			return 1
+		}
 		if a.Page < b.Page {
 			return -1
 		} else if a.Page > b.Page {

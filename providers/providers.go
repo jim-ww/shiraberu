@@ -28,6 +28,8 @@ type SearchResult struct {
 	Provider    string `json:"provider"`
 	// other providers that returned the same result
 	AlsoFrom []string `json:"also_from,omitempty"`
+	// from a domain boosted by the user
+	Boosted bool `json:"boosted,omitempty"`
 
 	// image and video results
 	Thumbnail string `json:"thumbnail,omitempty"`
