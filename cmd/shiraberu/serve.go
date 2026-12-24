@@ -259,7 +259,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		s.render(w, "head", data)
 		opts = append(opts, shiraberu.WithOnResult(func(r providers.SearchResult) {
-			s.render(w, "result", resultItem{r, data.Category})
+			s.render(w, "result", resultItem{r, data.Category, data.Query})
 		}))
 	}
 	start := time.Now()
@@ -335,6 +335,7 @@ func withView(u *url.URL, view string) string {
 type resultItem struct {
 	providers.SearchResult
 	Category string // current category: web, images or videos
+	Query    string // current query
 }
 
 // streams reports whether search.html defines the blocks needed to send
@@ -362,7 +363,7 @@ func (s *server) renderHTML(w http.ResponseWriter, data searchPage) {
 	}
 	s.render(w, "head", data)
 	for _, r := range data.Results {
-		s.render(w, "result", resultItem{r, data.Category})
+		s.render(w, "result", resultItem{r, data.Category, data.Query})
 	}
 	s.render(w, "foot", data)
 }
