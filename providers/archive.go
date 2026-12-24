@@ -42,15 +42,12 @@ func (a *Archive) SearchVideos(ctx context.Context, query string, page int) ([]S
 	return a.search(ctx, query, "movies", page)
 }
 
+func (*Archive) FiltersTime(c Category, t TimeRange) bool {
+	return (c == CategoryImages || c == CategoryVideos) && t != AnyTime
+}
+
 func (a *Archive) search(ctx context.Context, query, mediatype string, page int) ([]SearchResult, error) {
-	q := url.Values{}
-	q.Set("q", fmt.Sprintf("(%s) AND mediatype:(%s)", query, mediatype))
-	for _, f := range []string{"identifier", "title", "creator", "date", "description", "runtime"} {
-		q.Add("fl[]", f)
-	}
-	q.Set("rows", strconv.Itoa(archivePerPage))
-	q.Set("page", strconv.Itoa(page+1))
-	q.Set("output", "json")
+	q := archiveQuery(query, mediatype, page, FiltersFrom(ctx), time.Now())
 
 	header := http.Header{}
 	header.Set("User-Agent", "shiraberu/1.0 (https://github.com/jim-ww/shiraberu)")
@@ -60,6 +57,23 @@ func (a *Archive) search(ctx context.Context, query, mediatype string, page int)
 		return nil, fmt.Errorf("request do: %w", err)
 	}
 	return a.parseResponse(body, page)
+}
+
+func archiveQuery(query, mediatype string, page int, f Filters, now time.Time) url.Values {
+	search := fmt.Sprintf("(%s) AND mediatype:(%s)", query, mediatype)
+	// publicdate is when the item was made public on the archive
+	if since := timeRangeStart(f.Time, now); !since.IsZero() {
+		search += fmt.Sprintf(" AND publicdate:[%s TO null]", since.UTC().Format(time.RFC3339))
+	}
+	q := url.Values{}
+	q.Set("q", search)
+	for _, field := range []string{"identifier", "title", "creator", "date", "description", "runtime"} {
+		q.Add("fl[]", field)
+	}
+	q.Set("rows", strconv.Itoa(archivePerPage))
+	q.Set("page", strconv.Itoa(page+1))
+	q.Set("output", "json")
+	return q
 }
 
 func (a *Archive) parseResponse(body []byte, page int) ([]SearchResult, error) {

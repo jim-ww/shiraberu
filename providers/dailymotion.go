@@ -35,20 +35,40 @@ func (d *Dailymotion) Search(ctx context.Context, query string, page int) ([]Sea
 }
 
 func (d *Dailymotion) SearchVideos(ctx context.Context, query string, page int) ([]SearchResult, error) {
-	q := url.Values{}
-	q.Set("search", query)
-	q.Set("fields", "title,description,url,owner.screenname,duration,created_time,thumbnail_360_url")
-	q.Set("limit", strconv.Itoa(dailymotionPerPage))
-	q.Set("page", strconv.Itoa(page+1))
-
 	header := http.Header{}
 	header.Set("User-Agent", "shiraberu/1.0 (https://github.com/jim-ww/shiraberu)")
 
+	q := dailymotionQuery(query, page, FiltersFrom(ctx), time.Now())
 	body, err := d.client.Do(ctx, http.MethodGet, "https://api.dailymotion.com/videos?"+q.Encode(), header, nil)
 	if err != nil {
 		return nil, fmt.Errorf("request do: %w", err)
 	}
 	return d.parseResponse(body, page)
+}
+
+func dailymotionQuery(query string, page int, f Filters, now time.Time) url.Values {
+	q := url.Values{}
+	q.Set("search", query)
+	q.Set("fields", "title,description,url,owner.screenname,duration,created_time,thumbnail_360_url")
+	q.Set("limit", strconv.Itoa(dailymotionPerPage))
+	q.Set("page", strconv.Itoa(page+1))
+	if since := timeRangeStart(f.Time, now); !since.IsZero() {
+		q.Set("created_after", strconv.FormatInt(since.Unix(), 10))
+	}
+	switch f.Safe {
+	case SafeOff:
+		q.Set("family_filter", "false")
+	case SafeModerate, SafeStrict:
+		q.Set("family_filter", "true")
+	}
+	if lang := f.Lang(); lang != "" {
+		q.Set("language", lang)
+	}
+	return q
+}
+
+func (*Dailymotion) FiltersTime(c Category, t TimeRange) bool {
+	return c == CategoryVideos && t != AnyTime
 }
 
 func (d *Dailymotion) parseResponse(body []byte, page int) ([]SearchResult, error) {

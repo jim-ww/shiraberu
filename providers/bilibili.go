@@ -33,10 +33,7 @@ func (b *Bilibili) Search(ctx context.Context, query string, page int) ([]Search
 }
 
 func (b *Bilibili) SearchVideos(ctx context.Context, query string, page int) ([]SearchResult, error) {
-	q := url.Values{}
-	q.Set("search_type", "video")
-	q.Set("keyword", query)
-	q.Set("page", strconv.Itoa(page+1))
+	q := bilibiliQuery(query, page, FiltersFrom(ctx), time.Now())
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -47,6 +44,22 @@ func (b *Bilibili) SearchVideos(ctx context.Context, query string, page int) ([]
 		return nil, fmt.Errorf("request do: %w", err)
 	}
 	return b.parseResponse(body, page)
+}
+
+func bilibiliQuery(query string, page int, f Filters, now time.Time) url.Values {
+	q := url.Values{}
+	q.Set("search_type", "video")
+	q.Set("keyword", query)
+	q.Set("page", strconv.Itoa(page+1))
+	if since := timeRangeStart(f.Time, now); !since.IsZero() {
+		q.Set("pubtime_begin_s", strconv.FormatInt(since.Unix(), 10))
+		q.Set("pubtime_end_s", strconv.FormatInt(now.Unix(), 10))
+	}
+	return q
+}
+
+func (*Bilibili) FiltersTime(c Category, t TimeRange) bool {
+	return c == CategoryVideos && t != AnyTime
 }
 
 func (b *Bilibili) parseResponse(body []byte, page int) ([]SearchResult, error) {

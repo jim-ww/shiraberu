@@ -45,7 +45,21 @@ func (c *Commons) SearchVideos(ctx context.Context, query string, page int) ([]S
 	return c.search(ctx, query+" filetype:video", page, true)
 }
 
+func (*Commons) FiltersTime(c Category, t TimeRange) bool {
+	return (c == CategoryImages || c == CategoryVideos) && t != AnyTime
+}
+
+// commonsSearch adds a filter on the upload date of files to query.
+func commonsSearch(query string, t TimeRange, now time.Time) string {
+	if since := timeRangeStart(t, now); !since.IsZero() {
+		days := int(math.Round(now.Sub(since).Hours() / 24))
+		query += fmt.Sprintf(" creationdate:>=now-%dd", days)
+	}
+	return query
+}
+
 func (c *Commons) search(ctx context.Context, query string, page int, video bool) ([]SearchResult, error) {
+	query = commonsSearch(query, FiltersFrom(ctx).Time, time.Now())
 	q := url.Values{}
 	q.Set("action", "query")
 	q.Set("format", "json")

@@ -37,17 +37,42 @@ func (i *Invidious) Search(ctx context.Context, query string, page int) ([]Searc
 }
 
 func (i *Invidious) SearchVideos(ctx context.Context, query string, page int) ([]SearchResult, error) {
+	f := FiltersFrom(ctx)
 	return i.pool.try(ctx, func(ctx context.Context, instance string) ([]SearchResult, error) {
-		q := url.Values{}
-		q.Set("q", query)
-		q.Set("type", "video")
-		q.Set("page", strconv.Itoa(page+1))
-		body, err := i.client.Do(ctx, http.MethodGet, instance+"/api/v1/search?"+q.Encode(), invidiousHeader(), nil)
+		body, err := i.client.Do(ctx, http.MethodGet, instance+"/api/v1/search?"+invidiousQuery(query, page, f).Encode(), invidiousHeader(), nil)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", instance, err)
 		}
 		return i.parseResponse(body, instance, page)
 	})
+}
+
+func invidiousQuery(query string, page int, f Filters) url.Values {
+	q := url.Values{}
+	q.Set("q", query)
+	q.Set("type", "video")
+	q.Set("page", strconv.Itoa(page+1))
+	if date := invidiousDate(f.Time); date != "" {
+		q.Set("date", date)
+	}
+	if country := f.Country(); country != "" {
+		q.Set("region", strings.ToUpper(country))
+	}
+	return q
+}
+
+func (*Invidious) FiltersTime(c Category, t TimeRange) bool {
+	return c == CategoryVideos && invidiousDate(t) != ""
+}
+
+func invidiousDate(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "today"
+	case PastWeek, PastMonth, PastYear:
+		return string(t)
+	}
+	return ""
 }
 
 func invidiousHeader() http.Header {

@@ -45,7 +45,7 @@ func (s *sepiaSearch) SearchVideos(ctx context.Context, query string, page int) 
 		return nil, nil
 	}
 
-	searchURL := s.buildURL(query, page)
+	searchURL := s.buildURL(query, page, FiltersFrom(ctx), time.Now())
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0")
@@ -75,7 +75,7 @@ func (s *sepiaSearch) SearchVideos(ctx context.Context, query string, page int) 
 	return results, nil
 }
 
-func (s *sepiaSearch) buildURL(query string, page int) string {
+func (s *sepiaSearch) buildURL(query string, page int, f Filters, now time.Time) string {
 	start := page * 10
 	q := url.Values{}
 	q.Set("search", query)
@@ -83,11 +83,24 @@ func (s *sepiaSearch) buildURL(query string, page int) string {
 	q.Set("count", "10")
 	q.Set("sort", "-match")
 	q.Set("nsfw", "false")
+	if f.Safe == SafeOff {
+		q.Set("nsfw", "both")
+	}
+	if since := timeRangeStart(f.Time, now); !since.IsZero() {
+		q.Set("startDate", since.UTC().Format(time.RFC3339))
+	}
+	if lang := f.Lang(); lang != "" {
+		q.Set("languageOneOf", lang)
+	}
 
 	return fmt.Sprintf(
 		"https://sepiasearch.org/api/v1/search/videos?%s",
 		q.Encode(),
 	)
+}
+
+func (*sepiaSearch) FiltersTime(c Category, t TimeRange) bool {
+	return (c == CategoryWeb || c == CategoryVideos) && t != AnyTime
 }
 
 func (s *sepiaSearch) parseJSONResponse(body []byte, page int) ([]SearchResult, error) {

@@ -34,14 +34,7 @@ func (n *Niconico) Search(ctx context.Context, query string, page int) ([]Search
 }
 
 func (n *Niconico) SearchVideos(ctx context.Context, query string, page int) ([]SearchResult, error) {
-	q := url.Values{}
-	q.Set("q", query)
-	q.Set("targets", "title,description,tags")
-	q.Set("fields", "contentId,title,description,lengthSeconds,startTime,thumbnailUrl")
-	q.Set("_sort", "-viewCounter")
-	q.Set("_limit", strconv.Itoa(niconicoPerPage))
-	q.Set("_offset", strconv.Itoa(page*niconicoPerPage))
-	q.Set("_context", "shiraberu")
+	q := niconicoQuery(query, page, FiltersFrom(ctx), time.Now())
 
 	header := http.Header{}
 	header.Set("User-Agent", "shiraberu/1.0 (https://github.com/jim-ww/shiraberu)")
@@ -51,6 +44,25 @@ func (n *Niconico) SearchVideos(ctx context.Context, query string, page int) ([]
 		return nil, fmt.Errorf("request do: %w", err)
 	}
 	return n.parseResponse(body, page)
+}
+
+func niconicoQuery(query string, page int, f Filters, now time.Time) url.Values {
+	q := url.Values{}
+	q.Set("q", query)
+	q.Set("targets", "title,description,tags")
+	q.Set("fields", "contentId,title,description,lengthSeconds,startTime,thumbnailUrl")
+	q.Set("_sort", "-viewCounter")
+	q.Set("_limit", strconv.Itoa(niconicoPerPage))
+	q.Set("_offset", strconv.Itoa(page*niconicoPerPage))
+	q.Set("_context", "shiraberu")
+	if since := timeRangeStart(f.Time, now); !since.IsZero() {
+		q.Set("filters[startTime][gte]", since.UTC().Format(time.RFC3339))
+	}
+	return q
+}
+
+func (*Niconico) FiltersTime(c Category, t TimeRange) bool {
+	return c == CategoryVideos && t != AnyTime
 }
 
 func (n *Niconico) parseResponse(body []byte, page int) ([]SearchResult, error) {

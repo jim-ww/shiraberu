@@ -35,14 +35,7 @@ func (o *Odysee) Search(ctx context.Context, query string, page int) ([]SearchRe
 }
 
 func (o *Odysee) SearchVideos(ctx context.Context, query string, page int) ([]SearchResult, error) {
-	q := url.Values{}
-	q.Set("s", query)
-	q.Set("size", strconv.Itoa(odyseePerPage))
-	q.Set("from", strconv.Itoa(page*odyseePerPage))
-	q.Set("claimType", "file")
-	q.Set("mediaType", "video")
-	q.Set("free_only", "true")
-	q.Set("resolve", "true")
+	q := odyseeQuery(query, page, FiltersFrom(ctx))
 
 	header := http.Header{}
 	header.Set("User-Agent", "shiraberu/1.0 (https://github.com/jim-ww/shiraberu)")
@@ -52,6 +45,43 @@ func (o *Odysee) SearchVideos(ctx context.Context, query string, page int) ([]Se
 		return nil, fmt.Errorf("request do: %w", err)
 	}
 	return o.parseResponse(body, page)
+}
+
+func odyseeQuery(query string, page int, f Filters) url.Values {
+	q := url.Values{}
+	q.Set("s", query)
+	q.Set("size", strconv.Itoa(odyseePerPage))
+	q.Set("from", strconv.Itoa(page*odyseePerPage))
+	q.Set("claimType", "file")
+	q.Set("mediaType", "video")
+	q.Set("free_only", "true")
+	q.Set("resolve", "true")
+	if tf := odyseeTimeFilter(f.Time); tf != "" {
+		q.Set("time_filter", tf)
+	}
+	// nsfw=true returns only mature content, so there is no value for "off"
+	if f.Safe == SafeModerate || f.Safe == SafeStrict {
+		q.Set("nsfw", "false")
+	}
+	return q
+}
+
+func (*Odysee) FiltersTime(c Category, t TimeRange) bool {
+	return c == CategoryVideos && odyseeTimeFilter(t) != ""
+}
+
+func odyseeTimeFilter(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "today"
+	case PastWeek:
+		return "thisweek"
+	case PastMonth:
+		return "thismonth"
+	case PastYear:
+		return "thisyear"
+	}
+	return ""
 }
 
 func (o *Odysee) parseResponse(body []byte, page int) ([]SearchResult, error) {

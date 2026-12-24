@@ -39,7 +39,7 @@ func (o *Openverse) SearchImages(ctx context.Context, query string, page int) ([
 	q.Set("q", query)
 	q.Set("page", strconv.Itoa(page+1))
 	q.Set("page_size", strconv.Itoa(openversePerPage))
-	q.Set("mature", "true")
+	q.Set("mature", openverseMature(FiltersFrom(ctx).Safe))
 
 	header := http.Header{}
 	header.Set("User-Agent", "shiraberu/1.0 (https://github.com/jim-ww/shiraberu)")
@@ -49,6 +49,15 @@ func (o *Openverse) SearchImages(ctx context.Context, query string, page int) ([
 		return nil, fmt.Errorf("request do: %w", err)
 	}
 	return o.parseResponse(body, page)
+}
+
+// openverseMature reports whether to include sensitive results; they are
+// included unless safe search is on.
+func openverseMature(s SafeSearch) string {
+	if s == SafeModerate || s == SafeStrict {
+		return "false"
+	}
+	return "true"
 }
 
 func (o *Openverse) parseResponse(body []byte, page int) ([]SearchResult, error) {
