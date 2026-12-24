@@ -59,6 +59,7 @@ type server struct {
 	minResults       int
 	maxResults       int
 	timeout          time.Duration
+	filters          providers.Filters // defaults, overridden by request parameters
 }
 
 // searchPage is the data passed to search.html.

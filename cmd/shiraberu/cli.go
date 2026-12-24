@@ -68,6 +68,9 @@ func main() {
 	serveAddr := flag.String("serve", "", "serve a web UI and JSON API on this address (default "+defaultServeAddr+" if given without a value)")
 	block := flag.String("block", "", "comma-separated domain patterns to hide results from, added to those in "+filepath.Join(configHome(), "shiraberu", "block")+" (e.g., pinterest.*,*.quora.com)")
 	boost := flag.String("boost", "", "comma-separated domain patterns to move to the top, added to those in "+filepath.Join(configHome(), "shiraberu", "boost"))
+	timeRange := flag.String("time", "", "only results from the past day, week, month or year; providers that can't filter by time are skipped")
+	safeSearch := flag.String("safe", "", "safe search: off, moderate or strict (default: each provider's own)")
+	region := flag.String("region", "", "region as language-COUNTRY (e.g., en-US, de-DE)")
 	uiDir := flag.String("ui", "", "directory with custom web UI: search.html overrides the built-in page, all files are served under /ui/")
 	_ = flag.CommandLine.Parse(withServeDefault(os.Args[1:]))
 
@@ -116,6 +119,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	var filters providers.Filters
+	if filters.Time, err = providers.ParseTimeRange(*timeRange); err != nil {
+		log.Fatal(err)
+	}
+	if filters.Safe, err = providers.ParseSafeSearch(*safeSearch); err != nil {
+		log.Fatal(err)
+	}
+	if filters.Region, err = providers.ParseRegion(*region); err != nil {
+		log.Fatal(err)
+	}
 	visited := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { visited[f.Name] = true })
 	defaults := map[providers.Category]providerDefault{}
@@ -155,6 +168,7 @@ func main() {
 			minResults:       *minResults,
 			maxResults:       *maxResults,
 			timeout:          *timeout,
+			filters:          filters,
 		})
 		if err != nil {
 			log.Print(err)
@@ -177,11 +191,15 @@ func main() {
 		MaxResults:    *maxResults,
 		StartFromPage: *startFromPage,
 		Category:      cat,
+		Filters:       filters,
 	}
 
 	results, err := shiraberu.Search(ctx, req, opts...)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if len(results.Skipped) > 0 {
+		fmt.Fprintln(os.Stderr, "skipped, can't filter by time:", strings.Join(results.Skipped, ", "))
 	}
 
 	if len(results.Results) == 0 {
