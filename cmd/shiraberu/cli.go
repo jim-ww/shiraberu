@@ -66,6 +66,8 @@ func main() {
 	fetchURL := flag.String("url", "", "fetch this URL and print its content as GitHub-flavored markdown, skipping search")
 	category := flag.String("c", "web", "search category: web, images or videos")
 	serveAddr := flag.String("serve", "", "serve a web UI and JSON API on this address (default "+defaultServeAddr+" if given without a value)")
+	block := flag.String("block", "", "comma-separated domain patterns to hide results from, added to those in "+filepath.Join(configHome(), "shiraberu", "block")+" (e.g., pinterest.*,*.quora.com)")
+	boost := flag.String("boost", "", "comma-separated domain patterns to move to the top, added to those in "+filepath.Join(configHome(), "shiraberu", "boost"))
 	uiDir := flag.String("ui", "", "directory with custom web UI: search.html overrides the built-in page, all files are served under /ui/")
 	_ = flag.CommandLine.Parse(withServeDefault(os.Args[1:]))
 
@@ -103,6 +105,11 @@ func main() {
 			}
 		}()
 		opts = append(opts, shiraberu.WithCache(cache))
+	}
+
+	domains, err := newDomainLists(*block, filepath.Join(configHome(), "shiraberu", "block"), *boost, filepath.Join(configHome(), "shiraberu", "boost"))
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	cat, err := parseCategory(*category)
@@ -143,6 +150,7 @@ func main() {
 		err := serve(ctx, *serveAddr, &server{
 			uiDir:            *uiDir,
 			opts:             opts,
+			domains:          domains,
 			defaultProviders: defaults,
 			minResults:       *minResults,
 			maxResults:       *maxResults,
@@ -159,6 +167,9 @@ func main() {
 	}
 	query := strings.Join(flag.Args(), " ")
 	opts = append(opts, shiraberu.WithProviders(providersList...))
+	if opt := domains.option(); opt != nil {
+		opts = append(opts, opt)
+	}
 
 	req := shiraberu.SearchRequest{
 		Query:         query,

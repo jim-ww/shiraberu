@@ -1,10 +1,13 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jim-ww/shiraberu/providers"
 )
@@ -53,5 +56,45 @@ func TestCountByProvider(t *testing.T) {
 	want := []providerCount{{"ddg", 1}, {"bing", 2}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("countByProvider = %+v, want %+v", got, want)
+	}
+}
+
+func TestDomainPatterns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "block")
+	if err := os.WriteFile(path, []byte("# spam\npinterest.*\n\n *.quora.com # answers\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := domainPatterns("a.com, b.*", path)
+	want := []string{"a.com", "b.*", "pinterest.*", "*.quora.com"}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("domainPatterns = %q, %v; want %q", got, err, want)
+	}
+	if got, err := domainPatterns("", filepath.Join(t.TempDir(), "missing")); err != nil || len(got) != 0 {
+		t.Errorf("missing file: %q, %v", got, err)
+	}
+	if _, err := domainPatterns("[bad", ""); err == nil {
+		t.Error("want error for bad pattern")
+	}
+}
+
+func TestDomainListReload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "boost")
+	l := domainList{flag: "a.com", file: path}
+	if got, _ := l.get(); !reflect.DeepEqual(got, []string{"a.com"}) {
+		t.Fatalf("without file: %q", got)
+	}
+	if err := os.WriteFile(path, []byte("b.com\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := l.get(); !reflect.DeepEqual(got, []string{"a.com", "b.com"}) {
+		t.Fatalf("after write: %q", got)
+	}
+	if err := os.WriteFile(path, []byte("[bad\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(time.Hour)
+	_ = os.Chtimes(path, future, future)
+	if got, err := l.get(); err == nil || !reflect.DeepEqual(got, []string{"a.com", "b.com"}) {
+		t.Fatalf("bad file: %q, %v; want previous patterns and error", got, err)
 	}
 }

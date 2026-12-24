@@ -17,3 +17,16 @@ func cacheHome() string {
 	}
 	return filepath.Join(home, ".cache")
 }
+
+// configHome returns the user config directory: $XDG_CONFIG_HOME or ~/.config on
+// Unix, ~/Library/Application Support on macOS, %AppData% on Windows.
+func configHome() string {
+	if dir, err := os.UserConfigDir(); err == nil {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = "."
+	}
+	return filepath.Join(home, ".config")
+}

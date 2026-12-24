@@ -54,6 +54,7 @@ type server struct {
 	readTmpl         *template.Template
 	client           *providers.HTTPClient
 	opts             []shiraberu.Option
+	domains          *domainLists // nil if not used
 	defaultProviders map[providers.Category]providerDefault
 	minResults       int
 	maxResults       int
@@ -263,6 +264,11 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Category:      cat,
 	}
 	opts := append(append([]shiraberu.Option{}, s.opts...), shiraberu.WithProviders(providersList...))
+	if s.domains != nil {
+		if opt := s.domains.option(); opt != nil {
+			opts = append(opts, opt)
+		}
+	}
 	streaming := !asJSON && s.streams()
 	type sent struct{ index, also int } // position of a streamed result and its number of AlsoFrom when sent
 	streamed := map[string]sent{}       // by resultKey
