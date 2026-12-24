@@ -56,6 +56,11 @@ main > .error, main > .status, main > .failed { order: -1; }
 .error { background: var(--hl); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; margin: 0 0 14px; }
 .result { margin: 0 0 20px; display: flex; gap: 12px; }
 .result > div { min-width: 0; }
+/* the title link covers the whole result; other links are raised above it */
+.result { position: relative; border-radius: 4px; }
+.result h3 a::after { content: ""; position: absolute; inset: 0; }
+.result .src a { position: relative; z-index: 1; }
+.result:hover { background: var(--bar); box-shadow: 0 0 0 6px var(--bar); }
 .result h3 { font-size: 17px; font-weight: normal; margin: 0; overflow-wrap: anywhere; }
 .url { color: var(--url); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .url b { font-weight: bold; }
