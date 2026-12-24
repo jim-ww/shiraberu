@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestBingParseImageResults(t *testing.T) {
 		Page:      2,
 		Provider:  "bing",
 	}
-	if results[0] != want {
+	if !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results[0], want)
 	}
 }
@@ -61,7 +62,7 @@ func TestBingParseVideoResults(t *testing.T) {
 		Page:        1,
 		Provider:    "bing",
 	}
-	if results[0] != want {
+	if !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results[0], want)
 	}
 }

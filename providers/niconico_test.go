@@ -2,6 +2,7 @@ package providers
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -22,7 +23,7 @@ func TestNiconicoParseResponse(t *testing.T) {
 		Published:   time.Date(2014, 12, 26, 19, 39, 10, 0, time.UTC),
 		Provider:    "niconico",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 

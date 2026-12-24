@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -26,7 +27,7 @@ func TestParseMastodonStatuses(t *testing.T) {
 		Width:       515,
 		Height:      588,
 	}
-	if len(posts) != 2 || posts[0] != want {
+	if len(posts) != 2 || !reflect.DeepEqual(posts[0], want) {
 		t.Fatalf("got %+v\nwant %+v", posts[0], want)
 	}
 	if !posts[1].IsVideo || posts[1].Duration != "1:01" || posts[1].Author != "b" {

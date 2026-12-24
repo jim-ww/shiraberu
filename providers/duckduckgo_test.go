@@ -2,6 +2,7 @@ package providers
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -31,7 +32,7 @@ func TestDuckDuckGoParseVideoResults(t *testing.T) {
 		Page:        1,
 		Provider:    "ddg",
 	}
-	if results[0] != want {
+	if !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results[0], want)
 	}
 }

@@ -2,6 +2,7 @@ package providers
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -23,7 +24,7 @@ func TestBitChuteParseResponse(t *testing.T) {
 		Published:   time.Date(2026, 12, 4, 2, 58, 16, 0, time.UTC),
 		Provider:    "bitchute",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 

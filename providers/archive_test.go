@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -28,7 +29,7 @@ func TestArchiveParseResponse(t *testing.T) {
 		Published:   time.Date(2024, 4, 20, 0, 0, 0, 0, time.UTC),
 		Provider:    "archive",
 	}
-	if results[0] != want {
+	if !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results[0], want)
 	}
 }

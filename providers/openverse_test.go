@@ -1,6 +1,9 @@
 package providers
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestOpenverseParseResponse(t *testing.T) {
 	body := []byte(`{"results":[{"title":"Cat Fish 2","foreign_landing_url":"https://www.flickr.com/photos/1","url":"https://live.staticflickr.com/1.jpg",
@@ -20,7 +23,7 @@ func TestOpenverseParseResponse(t *testing.T) {
 		Author:      "admiller",
 		Provider:    "openverse",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 

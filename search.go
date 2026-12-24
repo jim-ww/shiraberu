@@ -239,7 +239,11 @@ OUTER:
 				key = v.ImageURL
 			}
 			key = req.normalizeURL(key)
-			if _, dup := results[key]; dup {
+			if r, dup := results[key]; dup {
+				if v.Provider != r.Provider && !slices.Contains(r.AlsoFrom, v.Provider) {
+					r.AlsoFrom = append(r.AlsoFrom, v.Provider)
+					results[key] = r
+				}
 				continue
 			}
 			results[key] = v

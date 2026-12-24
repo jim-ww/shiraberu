@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -29,7 +30,7 @@ func TestParseMindsPosts(t *testing.T) {
 		Width:       4032,
 		Height:      3024,
 	}
-	if len(posts) != 3 || posts[0] != want {
+	if len(posts) != 3 || !reflect.DeepEqual(posts[0], want) {
 		t.Fatalf("got %+v\nwant %+v", posts, want)
 	}
 	if !posts[1].IsVideo || posts[1].Thumbnail != "https://cdn.minds.com/fs/v1/thumbnail/8/xlarge/" || posts[1].Title != "" {

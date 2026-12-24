@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -35,7 +36,7 @@ func TestRedditImageResults(t *testing.T) {
 		Published: time.Unix(1700000000, 0).UTC(),
 		Provider:  "reddit",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 }
@@ -57,7 +58,7 @@ func TestRedditVideoResults(t *testing.T) {
 		Author:    "r/cats",
 		Provider:  "reddit",
 	}
-	if results[0] != hosted {
+	if !reflect.DeepEqual(results[0], hosted) {
 		t.Fatalf("got %+v\nwant %+v", results[0], hosted)
 	}
 	if results[1].URL != "https://www.youtube.com/watch?v=AbC" || results[1].Thumbnail != "https://i.ytimg.com/vi/AbC/hqdefault.jpg" || results[1].Position != 1 {

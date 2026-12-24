@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -30,7 +31,7 @@ func TestCommonsParseResponse(t *testing.T) {
 		Position:    1,
 		Provider:    "commons",
 	}
-	if videos[1] != want {
+	if !reflect.DeepEqual(videos[1], want) {
 		t.Fatalf("got %+v\nwant %+v", videos[1], want)
 	}
 

@@ -26,6 +26,8 @@ type SearchResult struct {
 	Page        int    `json:"page"`
 	Position    int    `json:"position"`
 	Provider    string `json:"provider"`
+	// other providers that returned the same result
+	AlsoFrom []string `json:"also_from,omitempty"`
 
 	// image and video results
 	Thumbnail string `json:"thumbnail,omitempty"`

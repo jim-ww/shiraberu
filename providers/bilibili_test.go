@@ -2,6 +2,7 @@ package providers
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -23,7 +24,7 @@ func TestBilibiliParseResponse(t *testing.T) {
 		Published:   time.Unix(1524632821, 0).UTC(),
 		Provider:    "bilibili",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 

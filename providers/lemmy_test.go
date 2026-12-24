@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -27,7 +28,7 @@ func TestParseLemmyPosts(t *testing.T) {
 		Width:     800,
 		Height:    600,
 	}
-	if len(posts) != 3 || posts[0] != want {
+	if len(posts) != 3 || !reflect.DeepEqual(posts[0], want) {
 		t.Fatalf("got %+v\nwant %+v", posts[0], want)
 	}
 	if !posts[1].IsVideo || posts[2].IsVideo || posts[2].ImageURL != "" || posts[2].Description != "hello" {

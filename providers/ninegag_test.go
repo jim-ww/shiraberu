@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -26,7 +27,7 @@ func TestParseNineGagPosts(t *testing.T) {
 		Width:     700,
 		Height:    609,
 	}
-	if len(posts) != 2 || posts[0] != want {
+	if len(posts) != 2 || !reflect.DeepEqual(posts[0], want) {
 		t.Fatalf("got %+v\nwant %+v", posts, want)
 	}
 	if !posts[1].IsVideo || posts[1].Duration != "0:09" || posts[1].Thumbnail != "https://img/b_460s.jpg" {

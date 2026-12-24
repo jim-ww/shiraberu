@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -26,7 +27,7 @@ func TestFoolFuukaParsePosts(t *testing.T) {
 		Width:       1170,
 		Height:      1384,
 	}
-	if len(posts) != 2 || posts[0] != want {
+	if len(posts) != 2 || !reflect.DeepEqual(posts[0], want) {
 		t.Fatalf("got %+v\nwant %+v", posts, want)
 	}
 	if posts[1].Title != "thread title" || posts[1].ImageURL != "" {

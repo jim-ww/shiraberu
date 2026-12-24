@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -79,7 +80,7 @@ func TestInvidiousParseResponse(t *testing.T) {
 		Page:        1,
 		Provider:    "invidious",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 }
@@ -101,7 +102,7 @@ func TestPipedParseResponse(t *testing.T) {
 		Published:   time.UnixMilli(1796330336612).UTC(),
 		Provider:    "piped",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 

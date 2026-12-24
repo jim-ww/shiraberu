@@ -2,6 +2,7 @@ package providers
 
 import (
 	"html"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -25,7 +26,7 @@ func TestYandexParseImages(t *testing.T) {
 		Height:    842,
 		Provider:  "yandex",
 	}
-	if len(results) != 2 || results[0] != want {
+	if len(results) != 2 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant first %+v", results, want)
 	}
 	if results[1].Title != "alt a" || results[1].URL != "https://example.com/a.jpg" {
@@ -56,7 +57,7 @@ func TestYandexParseVideos(t *testing.T) {
 		Published:   time.UnixMilli(1580917785000).UTC(),
 		Provider:    "yandex",
 	}
-	if len(results) != 1 || results[0] != want {
+	if len(results) != 1 || !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results, want)
 	}
 }

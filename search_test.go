@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ type fakeProvider struct {
 	pages   int
 	perPage int
 	err     error
+	host    string // host of result URLs, name if empty
 }
 
 func (f fakeProvider) Name() string { return f.name }
@@ -27,10 +29,14 @@ func (f fakeProvider) Search(_ context.Context, _ string, page int) ([]providers
 	if page >= f.pages {
 		return nil, nil
 	}
+	host := f.host
+	if host == "" {
+		host = f.name
+	}
 	results := make([]providers.SearchResult, f.perPage)
 	for i := range results {
 		results[i] = providers.SearchResult{
-			URL:      fmt.Sprintf("https://%s.example/%d/%d", f.name, page, i),
+			URL:      fmt.Sprintf("https://%s.example/%d/%d", host, page, i),
 			Page:     page,
 			Position: i,
 			Provider: f.name,
@@ -145,5 +151,23 @@ func TestSearchOnResultCalledOncePerUniqueResult(t *testing.T) {
 	}
 	if len(got) != 3 || len(resp.Results) != 3 {
 		t.Fatalf("got %d callbacks and %d results, want 3 each", len(got), len(resp.Results))
+	}
+}
+
+func TestSearchAlsoFrom(t *testing.T) {
+	resp := search(t, SearchRequest{Query: "q"},
+		fakeProvider{name: "a", pages: 1, perPage: 2},
+		fakeProvider{name: "b", pages: 1, perPage: 2, host: "a"},
+		fakeProvider{name: "c", pages: 1, perPage: 2, host: "a"},
+	)
+	if len(resp.Results) != 2 {
+		t.Fatalf("got %d results, want 2", len(resp.Results))
+	}
+	for _, r := range resp.Results {
+		got := append([]string{r.Provider}, r.AlsoFrom...)
+		slices.Sort(got)
+		if !slices.Equal(got, []string{"a", "b", "c"}) {
+			t.Errorf("%s: provider %q, also from %v; want a, b and c", r.URL, r.Provider, r.AlsoFrom)
+		}
 	}
 }

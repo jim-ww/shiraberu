@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -27,7 +28,7 @@ func TestOdyseeParseResponse(t *testing.T) {
 		Published: time.Date(2026, 11, 25, 14, 43, 57, 0, time.UTC),
 		Provider:  "odysee",
 	}
-	if results[0] != want {
+	if !reflect.DeepEqual(results[0], want) {
 		t.Fatalf("got %+v\nwant %+v", results[0], want)
 	}
 }
