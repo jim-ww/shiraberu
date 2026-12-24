@@ -11,10 +11,7 @@ import (
 	"github.com/PuerkitoBio/goquery"
 )
 
-func init() {
-	register(NewBing(NewHTTPClient()))
-}
-
+// Bing is not registered: it serves unrelated results to clients it takes for bots.
 type Bing struct {
 	client HttpProvider
 }

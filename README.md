@@ -44,11 +44,11 @@ Usage: shiraberu [flags] query
 
 Flags:
   -p string          comma-separated providers (default "ddg")
-                     web: ddg, startpage, bing, yahoo, brave, wikipedia, yandex,
+                     web: ddg, startpage, yahoo, brave, wikipedia, yandex,
                           reddit, lemmy, gab, minds, tumblr, desuarchive
-                     images: bing, yandex, commons, openverse, archive, deviantart, 9gag,
+                     images: yandex, commons, openverse, archive, deviantart, 9gag,
                              reddit, lemmy, gab, minds, tumblr, desuarchive
-                     videos: bing, ddg, yandex, commons, archive, sepiasearch, odysee, bitchute,
+                     videos: ddg, yandex, commons, archive, sepiasearch, odysee, bitchute,
                              invidious, piped, niconico, bilibili, dailymotion, 9gag,
                              reddit, lemmy, gab, minds, tumblr
   -p-web, -p-images, -p-videos string
@@ -241,7 +241,7 @@ sudo mv shiraberu /usr/local/bin/
     enable = true;
     address = "127.0.0.1:7777";
     providers = {
-      web = [ "ddg" "brave" "bing" ];
+      web = [ "ddg" "brave" "yahoo" ];
       images = [ "all" ];
       videos = [ "all" "-bilibili" "-niconico" ];
       # default = [ "ddg" ];  # for categories without their own list
@@ -374,11 +374,12 @@ Each provider may expose its own configuration options — see the [`providers`]
 
 ## Available Providers
 
+Bing is left out for now, as it serves unrelated results to clients it takes for bots; `providers.NewBing` can still be used from the library.
+
 | Flag | Provider | Categories | Time filter | Safe search | Region |
 |---|---|---|---|---|---|
 | `ddg` | DuckDuckGo | web, videos | web; videos up to a month | ✓ | ✓ |
 | `startpage` | Startpage | web | ✓ | ✓ | ✓ |
-| `bing` | Bing | web, images, videos |  | ✓ | ✓ |
 | `yahoo` | Yahoo | web | up to a month | ✓ | ✓ |
 | `brave` | Brave Search | web | ✓ | ✓ | ✓ |
 | `yandex` | Yandex | web, images, videos | web | ✓ | web |

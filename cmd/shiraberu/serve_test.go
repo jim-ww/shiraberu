@@ -35,7 +35,7 @@ func TestExpandProviders(t *testing.T) {
 		cat      providers.Category
 	}{
 		{"ddg,brave", "ddg,brave", providers.CategoryWeb},
-		{"all,-bing", strings.Join(slices.DeleteFunc(providers.Supporting(providers.CategoryImages), func(n string) bool { return n == "bing" }), ","), providers.CategoryImages},
+		{"all,-yandex", strings.Join(slices.DeleteFunc(providers.Supporting(providers.CategoryImages), func(n string) bool { return n == "yandex" }), ","), providers.CategoryImages},
 		{"ddg,-ddg,brave", "brave", providers.CategoryWeb},
 		{"ddg,ddg", "ddg", providers.CategoryWeb},
 	}

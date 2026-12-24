@@ -72,10 +72,10 @@ in
         web = providerList "Providers for web search, overrides `default`." [
           "ddg"
           "brave"
-          "bing"
+          "yahoo"
         ];
         images = providerList "Providers for image search, overrides `default`." [
-          "bing"
+          "yandex"
           "commons"
           "openverse"
         ];
