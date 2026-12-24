@@ -164,7 +164,7 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
 </div>
 <style>.loading { display: none; }</style>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
-{{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}</p>
+{{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}{{if gt (len .Counts) 1}}{{range .Counts}} · {{.Name}} {{.N}}{{end}}{{end}}</p>
 {{else if .Picking}}<p class="status">Select providers above, then apply.</p>
 {{else if and .Query (not .Error)}}<p class="status empty">No results for “{{.Query}}”. Try: {{with .AllURL}}<span><a href="{{.}}">all providers</a></span>{{end}}{{range .Tabs}}{{if not .Active}} <span><a href="{{.URL}}">{{.Name}}</a></span>{{end}}{{end}}</p>{{end}}
 {{if .Failed}}<details class="failed"><summary>{{len .Failed}} provider{{if gt (len .Failed) 1}}s{{end}} failed</summary><ul>{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b>: {{$err}}</li>{{end}}</ul></details>{{end}}

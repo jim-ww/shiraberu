@@ -46,3 +46,12 @@ func TestExpandProviders(t *testing.T) {
 		t.Error("want error for unknown excluded provider")
 	}
 }
+
+func TestCountByProvider(t *testing.T) {
+	rs := []providers.SearchResult{{Provider: "bing"}, {Provider: "ddg"}, {Provider: "bing"}}
+	got := countByProvider(rs, []string{"ddg", "brave", "bing"})
+	want := []providerCount{{"ddg", 1}, {"bing", 2}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("countByProvider = %+v, want %+v", got, want)
+	}
+}

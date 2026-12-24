@@ -73,6 +73,7 @@ type searchPage struct {
 	Error     string                   // error message, if any
 	Failed    map[string]string        // errors of providers that failed, keyed by name
 	Elapsed   string                   // search duration, e.g. "0.84s"
+	Counts    []providerCount          // results per provider, in provider order, only those with results
 	NextURL   string                   // link to next page, empty if none
 	Pages     []pageLink               // links to nearby pages, including the current one
 	PrevPage  int                      // page parameter of the previous page
@@ -83,6 +84,27 @@ type searchPage struct {
 	Grid      bool                     // results are shown as a grid instead of a list
 	GridURL   string                   // link to the current page shown as a grid
 	ListURL   string                   // link to the current page shown as a list
+}
+
+type providerCount struct {
+	Name string
+	N    int
+}
+
+// countByProvider returns the number of results of each provider in names, in that order,
+// leaving out providers without results.
+func countByProvider(results []providers.SearchResult, names []string) []providerCount {
+	n := map[string]int{}
+	for _, r := range results {
+		n[r.Provider]++
+	}
+	counts := []providerCount{}
+	for _, name := range names {
+		if n[name] > 0 {
+			counts = append(counts, providerCount{name, n[name]})
+		}
+	}
+	return counts
 }
 
 type pageLink struct {
@@ -262,6 +284,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data.Results = resp.Results
+	data.Counts = countByProvider(resp.Results, names)
 	if len(providersList) < len(data.Available) {
 		data.AllURL = pageURL(query, strings.Join(data.Available, ","), cat, 0)
 	}
