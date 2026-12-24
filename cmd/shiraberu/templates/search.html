@@ -151,7 +151,7 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
   {{if .Thumbnail}}<a class="thumb" href="{{.URL}}" rel="noreferrer" tabindex="-1"><img src="{{.Thumbnail}}" alt="" loading="lazy" referrerpolicy="no-referrer">{{with .Duration}}<span class="dur">{{.}}</span>{{end}}</a>{{end}}
   <div>
     <h3><a href="{{.URL}}" rel="noreferrer">{{if .Title}}{{.Title}}{{else}}{{.URL}}{{end}}</a></h3>
-    <div class="url" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}} <span class="src">- <a href="/search?q={{.Query}}{{if ne .Category "web"}}&amp;c={{.Category}}{{end}}&amp;p={{.Provider}}" title="search only {{.Provider}}">{{.Provider}}</a>{{if eq .Category "web"}} - <a href="/read?url={{.URL}}">text</a>{{end}}</span></div>
+    <div class="url" title="{{.URL}}">{{with crumbs .URL}}<b>{{.Host}}</b>{{range .Path}} › {{.}}{{end}}{{end}} <span class="src">- <a href="/search?q={{.Query}}{{if ne .Category "web"}}&amp;c={{.Category}}{{end}}&amp;p={{.Provider}}" title="search only {{.Provider}}">{{.Provider}}</a>{{if eq .Category "web"}} - <a href="/read?url={{.URL}}">text</a> - <a href="https://web.archive.org/web/{{.URL}}" rel="noreferrer">archive</a>{{end}}</span></div>
     {{if or .Author (not .Published.IsZero)}}<div class="meta">{{with .Author}}{{.}}{{end}}{{if and .Author (not .Published.IsZero)}} · {{end}}{{if not .Published.IsZero}}{{.Published.Format "2006-01-02"}}{{end}}</div>{{end}}
     {{if .Description}}<p class="desc">{{.Description}}</p>{{end}}
   </div>
