@@ -75,6 +75,8 @@ type searchPage struct {
 	Elapsed   string                   // search duration, e.g. "0.84s"
 	NextURL   string                   // link to next page, empty if none
 	Pages     []pageLink               // links to nearby pages, including the current one
+	PrevPage  int                      // page parameter of the previous page
+	NextPage  int                      // page parameter of the next page
 	AllURL    string                   // link to the query with all providers of the category, empty if already used
 	Picking   bool                     // providers are being chosen: none selected and no search made
 	PrevURL   string                   // link to previous page, empty if none
@@ -85,6 +87,7 @@ type searchPage struct {
 
 type pageLink struct {
 	Num     int // page number, starting at 1
+	Index   int // page parameter, starting at 0
 	URL     string
 	Current bool
 }
@@ -268,12 +271,13 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	if page > 0 {
 		data.PrevURL = pageURL(query, strings.Join(q["p"], ","), cat, page-1)
 	}
+	data.PrevPage, data.NextPage = page-1, page+1
 	last := page
 	if data.NextURL != "" {
 		last++
 	}
 	for i := max(0, page-4); i <= last; i++ {
-		data.Pages = append(data.Pages, pageLink{Num: i + 1, URL: pageURL(query, strings.Join(q["p"], ","), cat, i), Current: i == page})
+		data.Pages = append(data.Pages, pageLink{Num: i + 1, Index: i, URL: pageURL(query, strings.Join(q["p"], ","), cat, i), Current: i == page})
 	}
 	if streaming {
 		s.render(w, "foot", data)

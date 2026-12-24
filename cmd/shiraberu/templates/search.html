@@ -8,77 +8,90 @@
 <title>{{if .Query}}{{.Query}} - {{end}}shiraberu</title>
 <link rel="search" type="application/opensearchdescription+xml" title="shiraberu" href="/opensearch.xml">
 <style>
-:root { color-scheme: light dark; --bg: #fff; --fg: #000; --muted: #555; --link: #00c; --visited: #551a8b; --url: #060; --rule: #999; --bar: #eee; --hl: #ffc; }
+:root { color-scheme: light dark; --bg: #fff; --fg: #000; --muted: #555; --link: #00c; --visited: #551a8b; --url: #060; --rule: #bbb; --bar: #f2f2f2; --hl: #ffc; --chip: #e6ebff; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #111; --fg: #ddd; --muted: #999; --link: #8af; --visited: #c9f; --url: #6c6; --rule: #555; --bar: #222; --hl: #332; }
+  :root { --bg: #111; --fg: #ddd; --muted: #999; --link: #8af; --visited: #c9f; --url: #6c6; --rule: #444; --bar: #1c1c1c; --hl: #332; --chip: #1f2740; }
 }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.35 Arial, Helvetica, "Liberation Sans", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 Arial, Helvetica, "Liberation Sans", sans-serif; }
 a { color: var(--link); }
 a:visited { color: var(--visited); }
-header { position: relative; padding: 10px 12px 0; border-bottom: 1px solid var(--rule); background: var(--bar); }
-.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+button { font: inherit; color: inherit; cursor: pointer; }
+header { padding: 12px 16px 0; border-bottom: 1px solid var(--rule); background: var(--bar); }
+.bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .logo { font-size: 22px; font-weight: bold; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
-.q { display: flex; gap: 4px; flex: 1; max-width: 640px; min-width: 240px; }
-.q input[type=search] { flex: 1; min-width: 0; font: inherit; padding: 3px 4px; }
-.q button { font: inherit; }
-.tabs { display: flex; gap: 2px; margin-top: 8px; font-size: 14px; flex-wrap: wrap; }
-.tabs > a, .tabs summary { padding: 3px 10px; border: 1px solid transparent; border-bottom: 0; text-decoration: none; color: var(--link); cursor: pointer; }
-.tabs > a.active { background: var(--bg); border-color: var(--rule); color: var(--fg); font-weight: bold; margin-bottom: -1px; }
-.tabs summary { list-style: none; color: var(--muted); }
-.tabs summary::-webkit-details-marker { display: none; }
-.tabs summary::after { content: " +"; }
-.tabs details[open] summary::after { content: " \2212"; }
-.view { margin-left: auto; display: flex; gap: 2px; }
-.view a, .view b { padding: 3px 10px; }
-.providers { position: absolute; left: 0; right: 0; top: 100%; z-index: 1; padding: 8px 12px; background: var(--bar); border-bottom: 1px solid var(--rule); font-size: 14px; }
-.providers fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 2px 12px; }
-.providers label { white-space: nowrap; }
-.providers button { margin-top: 6px; font: inherit; }
-main { padding: 12px; max-width: {{if or (eq .Category "images") (and .Grid (eq .Category "videos"))}}none{{else}}680px{{end}}; display: flex; flex-direction: column; }
+.q { display: flex; flex: 1; max-width: 640px; min-width: 240px; }
+.q input[type=search] { flex: 1; min-width: 0; font: inherit; padding: 6px 10px; border: 1px solid var(--rule); border-right: 0; border-radius: 4px 0 0 4px; background: var(--bg); color: var(--fg); }
+.q input[type=search]:focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.q button { padding: 6px 14px; border: 1px solid var(--rule); border-radius: 0 4px 4px 0; background: var(--bg); }
+.tabs { display: flex; gap: 4px; margin-top: 10px; font-size: 14px; flex-wrap: wrap; align-items: flex-end; }
+.tabs > a { padding: 5px 12px; border-bottom: 3px solid transparent; text-decoration: none; color: var(--muted); }
+.tabs > a:hover { color: var(--fg); }
+.tabs > a.active { color: var(--fg); border-bottom-color: var(--link); font-weight: bold; }
+.view { margin-left: auto; display: flex; gap: 2px; padding-bottom: 5px; color: var(--muted); }
+.view a, .view b { padding: 0 6px; }
+.view b { color: var(--fg); }
+.providers { padding: 8px 16px; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.providers summary { cursor: pointer; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 680px; }
+.providers summary b { color: var(--fg); font-weight: normal; }
+.providers[open] summary { margin-bottom: 8px; }
+.chips { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-width: 900px; }
+.chips label { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border: 1px solid var(--rule); border-radius: 14px; cursor: pointer; user-select: none; }
+.chips label:has(:checked) { background: var(--chip); border-color: var(--link); }
+.chips input { margin: 0; accent-color: var(--link); }
+.actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.actions button { padding: 4px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); }
+.actions .apply { background: var(--link); border-color: var(--link); color: var(--bg); }
+.actions .link { border: 0; background: none; padding: 4px; color: var(--link); text-decoration: underline; }
+main { padding: 14px 16px; max-width: {{if or (eq .Category "images") (and .Grid (eq .Category "videos"))}}none{{else}}680px{{end}}; display: flex; flex-direction: column; }
 /* rendered after the streamed results, shown above them */
 main > .error, main > .status, main > .failed { order: -1; }
+.loading, .status { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
 .status.empty { color: var(--fg); font-size: 15px; }
 .empty span + span::before { content: "· "; color: var(--muted); }
-.loading { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
-.status { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
-.failed { color: var(--muted); font-size: 13px; margin: -8px 0 12px; padding: 0; list-style: none; }
+.failed { color: var(--muted); font-size: 13px; margin: -10px 0 14px; }
+.failed summary { cursor: pointer; }
+.failed ul { margin: 4px 0 0; padding: 0; list-style: none; }
 .failed li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .failed b { color: var(--fg); font-weight: normal; }
-.error { background: var(--hl); border: 1px solid var(--rule); padding: 6px 8px; margin: 0 0 12px; }
-.result { margin: 0 0 18px; display: flex; gap: 10px; }
+.error { background: var(--hl); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; margin: 0 0 14px; }
+.result { margin: 0 0 20px; display: flex; gap: 12px; }
 .result > div { min-width: 0; }
 .result h3 { font-size: 17px; font-weight: normal; margin: 0; overflow-wrap: anywhere; }
 .url { color: var(--url); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .url b { font-weight: bold; }
-.url .src { color: var(--muted); }
-.url .src a { color: var(--muted); }
+.url .src, .url .src a { color: var(--muted); }
 .desc { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .meta { color: var(--muted); font-size: 13px; }
 .thumb { flex-shrink: 0; align-self: flex-start; position: relative; display: block; }
-.thumb img { display: block; width: 160px; aspect-ratio: 16/9; object-fit: cover; background: var(--bar); border: 1px solid var(--rule); }
-.results.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px 14px; align-items: start; }
+.thumb img { display: block; width: 160px; aspect-ratio: 16/9; object-fit: cover; background: var(--bar); border-radius: 4px; }
+.results.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px 16px; align-items: start; }
 .grid .result { flex-direction: column; gap: 6px; margin: 0; }
 .grid .thumb { align-self: stretch; }
-.grid .thumb img { width: 100%; box-sizing: border-box; }
+.grid .thumb img { width: 100%; }
 .grid .result h3 { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .grid .desc { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.thumb .dur { position: absolute; right: 3px; bottom: 3px; background: #000; color: #fff; font-size: 12px; padding: 0 3px; }
-.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 10px; }
+.thumb .dur { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.8); color: #fff; font-size: 12px; padding: 0 4px; border-radius: 3px; }
+.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px 12px; }
 .image { min-width: 0; font-size: 12px; }
 .image > a:first-child { display: block; }
-.image img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bar); border: 1px solid var(--rule); }
+.image img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bar); border-radius: 4px; }
 .image > a:first-child:hover img { outline: 2px solid var(--link); }
 .image span, .image .t { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.image .t { margin-top: 3px; }
+.image .t { margin-top: 4px; }
 .image span { color: var(--muted); }
-nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+nav.pages { margin: 28px 0 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+nav.pages button, nav.pages b { min-width: 34px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 4px; text-align: center; box-sizing: border-box; }
+nav.pages button { background: none; color: var(--link); }
+nav.pages button:hover { background: var(--bar); }
+nav.pages b { background: var(--link); border-color: var(--link); color: var(--bg); }
 .home header { border: 0; background: none; padding-top: 18vh; }
-.home .bar { flex-direction: column; gap: 14px; }
+.home .bar { flex-direction: column; gap: 16px; }
 .home .logo { font-size: 44px; }
 .home .q { width: 100%; flex: none; }
 .home .tabs { justify-content: center; }
-.home .tabs > a.active { border-color: transparent; background: none; }
-.home .providers { max-width: 640px; margin: 0 auto; border: 1px solid var(--rule); }
+.home .providers { border: 0; max-width: 640px; margin: 0 auto; text-align: center; }
+.home .providers summary { max-width: none; }
+.home .chips, .home .actions { justify-content: center; }
 </style>
 </head>
 <body{{if and (not .Query) (not .Error)}} class="home"{{end}}>
@@ -93,19 +106,6 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 </form>
 <div class="tabs">
   {{range .Tabs}}<a href="{{.URL}}"{{if .Active}} class="active" aria-current="page"{{end}}>{{.Name}}</a>{{end}}
-  {{if .Available}}
-  <details{{if .Picking}} open{{end}}>
-    <summary title="{{.Providers}}">providers ({{len .Selected}}/{{len .Available}})</summary>
-    <div class="providers">
-      <fieldset>
-        {{range .Available}}<label><input type="checkbox" name="p" value="{{.}}" form="f"{{if index $.Selected .}} checked{{end}}> {{.}}</label>{{end}}
-      </fieldset>
-      <button type="submit" form="f">Search with selected</button>
-      <button type="submit" form="f" name="sel" value="all">Select all</button>
-      <button type="submit" form="f" name="sel" value="none">Unselect all</button>
-    </div>
-  </details>
-  {{end}}
   {{if and .Query (eq .Category "videos")}}
   <span class="view">
     {{if .Grid}}<b>grid</b>{{else}}<a href="{{.GridURL}}">grid</a>{{end}}
@@ -114,6 +114,19 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
   {{end}}
 </div>
 </header>
+{{if .Available}}
+<details class="providers"{{if .Picking}} open{{end}}>
+  <summary title="{{.Providers}}">providers: <b>{{if not .Selected}}none{{else if eq (len .Selected) (len .Available)}}all{{else}}{{$first := true}}{{range .Available}}{{if index $.Selected .}}{{if not $first}}, {{end}}{{.}}{{$first = false}}{{end}}{{end}}{{end}}</b> ({{len .Selected}}/{{len .Available}})</summary>
+  <fieldset class="chips">
+    {{range .Available}}<label><input type="checkbox" name="p" value="{{.}}" form="f"{{if index $.Selected .}} checked{{end}}>{{.}}</label>{{end}}
+  </fieldset>
+  <div class="actions">
+    <button type="submit" form="f" class="apply">Apply</button>
+    <button type="submit" form="f" name="sel" value="all" class="link">all</button>
+    <button type="submit" form="f" name="sel" value="none" class="link">none</button>
+  </div>
+</details>
+{{end}}
 {{if or .Query .Error}}
 <main>
 {{if and .Query (not .Picking)}}<p class="loading">searching…</p>{{end}}
@@ -147,14 +160,14 @@ nav.pages { margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline;
 <style>.loading { display: none; }</style>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 {{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}</p>
-{{else if .Picking}}<p class="status">Select providers above, then search.</p>
+{{else if .Picking}}<p class="status">Select providers above, then apply.</p>
 {{else if and .Query (not .Error)}}<p class="status empty">No results for “{{.Query}}”. Try: {{with .AllURL}}<span><a href="{{.}}">all providers</a></span>{{end}}{{range .Tabs}}{{if not .Active}} <span><a href="{{.URL}}">{{.Name}}</a></span>{{end}}{{end}}</p>{{end}}
-{{if .Failed}}<ul class="failed">{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b> failed: {{$err}}</li>{{end}}</ul>{{end}}
+{{if .Failed}}<details class="failed"><summary>{{len .Failed}} provider{{if gt (len .Failed) 1}}s{{end}} failed</summary><ul>{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b>: {{$err}}</li>{{end}}</ul></details>{{end}}
 {{if or .PrevURL .NextURL}}
 <nav class="pages">
-  {{if .PrevURL}}<a href="{{.PrevURL}}" rel="prev" accesskey="p">« Previous</a>{{end}}
-  {{range .Pages}}{{if .Current}}<b>{{.Num}}</b>{{else}}<a href="{{.URL}}">{{.Num}}</a>{{end}}{{end}}
-  {{if .NextURL}}<a href="{{.NextURL}}" rel="next" accesskey="n">Next »</a>{{end}}
+  {{if .PrevURL}}<button type="submit" form="f" name="page" value="{{.PrevPage}}" accesskey="p">« Previous</button>{{end}}
+  {{range .Pages}}{{if .Current}}<b aria-current="page">{{.Num}}</b>{{else}}<button type="submit" form="f" name="page" value="{{.Index}}">{{.Num}}</button>{{end}}{{end}}
+  {{if .NextURL}}<button type="submit" form="f" name="page" value="{{.NextPage}}" accesskey="n">Next »</button>{{end}}
 </nav>
 {{end}}
 </main>
