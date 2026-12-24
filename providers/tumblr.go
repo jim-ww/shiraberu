@@ -45,10 +45,7 @@ func (t *Tumblr) search(ctx context.Context, query string, page int, c Category)
 	if page > 0 {
 		return nil, nil
 	}
-	searchURL := "https://www.tumblr.com/search/" + url.PathEscape(query)
-	if c == CategoryVideos {
-		searchURL += "/video"
-	}
+	searchURL := tumblrSearchURL(query, c, FiltersFrom(ctx).Time)
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -64,6 +61,36 @@ func (t *Tumblr) search(ctx context.Context, query string, page int, c Category)
 		return nil, err
 	}
 	return socialResults(posts, c, t.Name(), page), nil
+}
+
+func (*Tumblr) FiltersTime(c Category, t TimeRange) bool {
+	return tumblrDays(t) != ""
+}
+
+func tumblrSearchURL(query string, c Category, t TimeRange) string {
+	searchURL := "https://www.tumblr.com/search/" + url.PathEscape(query)
+	if c == CategoryVideos {
+		searchURL += "/video"
+	}
+	if days := tumblrDays(t); days != "" {
+		searchURL += "?t=" + days
+	}
+	return searchURL
+}
+
+// tumblrDays returns the number of days to search back for t.
+func tumblrDays(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "1"
+	case PastWeek:
+		return "7"
+	case PastMonth:
+		return "30"
+	case PastYear:
+		return "365"
+	}
+	return ""
 }
 
 type tumblrMedia struct {

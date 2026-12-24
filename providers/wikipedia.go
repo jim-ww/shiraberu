@@ -51,11 +51,12 @@ func (w *wikipedia) Search(ctx context.Context, query string, page int) ([]Searc
 		return nil, nil
 	}
 
-	searchURL := w.buildURL(query, page)
+	host := w.hostFor(FiltersFrom(ctx))
+	searchURL := w.buildURL(host, query, page)
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-	header.Set("Referer", w.host)
+	header.Set("Referer", host)
 	header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	header.Set("Accept-Language", "en-US,en;q=0.9")
 
@@ -74,7 +75,7 @@ func (w *wikipedia) Search(ctx context.Context, query string, page int) ([]Searc
 		return nil, nil
 	}
 
-	results := w.parseResults(doc, page)
+	results := w.parseResults(doc, host, page)
 
 	if len(results) == 0 {
 		return nil, nil
@@ -83,7 +84,15 @@ func (w *wikipedia) Search(ctx context.Context, query string, page int) ([]Searc
 	return results, nil
 }
 
-func (w *wikipedia) buildURL(query string, page int) string {
+// hostFor returns the Wikipedia of the region's language, or the configured one.
+func (w *wikipedia) hostFor(f Filters) string {
+	if lang := f.Lang(); lang != "" {
+		return fmt.Sprintf("https://%s.wikipedia.org", lang)
+	}
+	return w.host
+}
+
+func (w *wikipedia) buildURL(host, query string, page int) string {
 	const defaultLimit = 20
 	offset := int(page-1) * defaultLimit
 
@@ -95,10 +104,10 @@ func (w *wikipedia) buildURL(query string, page int) string {
 	params.Set("title", "Special:Search")
 	params.Set("ns0", "1")
 
-	return fmt.Sprintf("%s/w/index.php?%s", w.host, params.Encode())
+	return fmt.Sprintf("%s/w/index.php?%s", host, params.Encode())
 }
 
-func (w *wikipedia) parseResults(doc *goquery.Document, page int) []SearchResult {
+func (w *wikipedia) parseResults(doc *goquery.Document, host string, page int) []SearchResult {
 	const (
 		resultSelector = ".mw-search-results li.mw-search-result"
 		titleSelector  = ".mw-search-result-heading a"
@@ -119,7 +128,7 @@ func (w *wikipedia) parseResults(doc *goquery.Document, page int) []SearchResult
 			return
 		}
 
-		fullURL := w.host + relativeURL
+		fullURL := host + relativeURL
 		description := strings.TrimSpace(sel.Find(descSelector).First().Text())
 
 		results = append(results, SearchResult{

@@ -36,6 +36,10 @@ func (y *yandex) fetchMedia(ctx context.Context, kind, query string, page int) (
 	if page > 0 {
 		q.Set("p", strconv.Itoa(page))
 	}
+	// adult results are shown with blurred thumbnails by default
+	if FiltersFrom(ctx).Safe == SafeStrict {
+		q.Set("family", "yes")
+	}
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")

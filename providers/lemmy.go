@@ -56,7 +56,7 @@ func (l *Lemmy) search(ctx context.Context, query string, page int, c Category) 
 	q := url.Values{}
 	q.Set("q", query)
 	q.Set("type_", "Posts")
-	q.Set("sort", "TopAll")
+	q.Set("sort", lemmySort(FiltersFrom(ctx).Time))
 	q.Set("limit", strconv.Itoa(lemmyPerPage))
 	q.Set("page", strconv.Itoa(page+1))
 
@@ -72,6 +72,25 @@ func (l *Lemmy) search(ctx context.Context, query string, page int, c Category) 
 		return nil, err
 	}
 	return socialResults(posts, c, l.Name(), page), nil
+}
+
+func (*Lemmy) FiltersTime(c Category, t TimeRange) bool {
+	return lemmySort(t) != "TopAll"
+}
+
+// lemmySort returns the sort order, which also limits posts to the time range.
+func lemmySort(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "TopDay"
+	case PastWeek:
+		return "TopWeek"
+	case PastMonth:
+		return "TopMonth"
+	case PastYear:
+		return "TopYear"
+	}
+	return "TopAll"
 }
 
 func parseLemmyPosts(body []byte) ([]socialPost, error) {

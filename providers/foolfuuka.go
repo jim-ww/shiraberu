@@ -44,6 +44,9 @@ func (f *FoolFuuka) search(ctx context.Context, query string, page int, c Catego
 	if c == CategoryImages {
 		q.Set("filter", "text")
 	}
+	if since := timeRangeStart(FiltersFrom(ctx).Time, time.Now()); !since.IsZero() {
+		q.Set("start", foolFuukaTime(since))
+	}
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -57,6 +60,21 @@ func (f *FoolFuuka) search(ctx context.Context, query string, page int, c Catego
 		return nil, err
 	}
 	return socialResults(posts, c, f.Name(), page), nil
+}
+
+func (*FoolFuuka) FiltersTime(c Category, t TimeRange) bool {
+	return (c == CategoryWeb || c == CategoryImages) && t != AnyTime
+}
+
+// foolFuukaTime formats t for date parameters, which are read in the
+// imageboard's time zone, US Eastern.
+func foolFuukaTime(t time.Time) string {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		// standard time; in daylight saving time this includes an hour more
+		loc = time.FixedZone("EST", -5*60*60)
+	}
+	return t.In(loc).Format("2006-01-02 15:04")
 }
 
 func (f *FoolFuuka) parsePosts(body []byte) ([]socialPost, error) {

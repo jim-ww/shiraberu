@@ -46,6 +46,10 @@ func (m *Minds) search(ctx context.Context, query string, page int, c Category) 
 	q.Set("q", query)
 	q.Set("algorithm", "top")
 	q.Set("type", "activities")
+	if FiltersFrom(ctx).Safe == SafeOff {
+		// all NSFW categories; adult posts are excluded by default
+		q.Set("nsfw", "1,2,3,4,5,6")
+	}
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")

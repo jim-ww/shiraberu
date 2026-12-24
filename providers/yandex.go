@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 )
@@ -65,7 +66,7 @@ func (y *yandex) Search(ctx context.Context, query string, page int) ([]SearchRe
 		return y.SearchImages(ctx, query, page)
 	}
 
-	searchURL := y.buildURL(query, page)
+	searchURL := y.buildURL(query, page, FiltersFrom(ctx), time.Now())
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
@@ -86,20 +87,60 @@ func (y *yandex) Search(ctx context.Context, query string, page int) ([]SearchRe
 	return y.parseWebResults(body, page)
 }
 
-func (y *yandex) buildURL(query string, page int) string {
+func (y *yandex) buildURL(query string, page int, f Filters, now time.Time) string {
 	params := url.Values{}
 	params.Set("tmpl_version", "releases")
 	params.Set("text", query)
 	params.Set("web", "1")
 	params.Set("frame", "1")
 	params.Set("searchid", "3131712")
-	if y.language != "" {
-		params.Set("lang", y.language)
+	if lang := y.languageFor(f); lang != "" {
+		params.Set("lang", lang)
 	}
 	if page > 1 {
 		params.Set("p", strconv.Itoa(page-1))
 	}
+	switch f.Safe {
+	case SafeOff:
+		params.Set("fyandex", "0")
+	case SafeModerate, SafeStrict:
+		params.Set("fyandex", "1")
+	}
+	if since := timeRangeStart(f.Time, now); !since.IsZero() {
+		setYandexDates(params, since, now)
+	}
 	return "https://yandex.com/search/site/?" + params.Encode()
+}
+
+func (y *yandex) FiltersTime(c Category, t TimeRange) bool {
+	return c == CategoryWeb && y.searchType == "web" && t != AnyTime
+}
+
+// yandexLangs are the languages supported by web search.
+var yandexLangs = map[string]bool{
+	"ru": true, "en": true, "be": true, "fr": true, "de": true,
+	"id": true, "kk": true, "tt": true, "tr": true, "uk": true,
+}
+
+// languageFor returns the language of the region if supported, or the
+// configured one.
+func (y *yandex) languageFor(f Filters) string {
+	if lang := f.Lang(); yandexLangs[lang] {
+		return lang
+	}
+	return y.language
+}
+
+// setYandexDates limits web results to those dated from since to now. Dates
+// have a precision of a day.
+func setYandexDates(params url.Values, since, now time.Time) {
+	params.Set("within", "777")
+	params.Set("from_day", strconv.Itoa(since.Day()))
+	params.Set("from_month", strconv.Itoa(int(since.Month())))
+	params.Set("from_year", strconv.Itoa(since.Year()))
+	params.Set("to_day", strconv.Itoa(now.Day()))
+	params.Set("to_month", strconv.Itoa(int(now.Month())))
+	params.Set("to_year", strconv.Itoa(now.Year()))
 }
 
 func (y *yandex) parseWebResults(body []byte, page int) ([]SearchResult, error) {

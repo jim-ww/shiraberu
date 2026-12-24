@@ -37,7 +37,7 @@ func (r *reddit) Search(ctx context.Context, query string, page int) ([]SearchRe
 		return nil, nil
 	}
 
-	searchURL := r.buildURL(query, page)
+	searchURL := r.buildURL(query, page, FiltersFrom(ctx))
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
@@ -59,14 +59,30 @@ func (r *reddit) Search(ctx context.Context, query string, page int) ([]SearchRe
 	return results, nil
 }
 
-func (r *reddit) buildURL(query string, page int) string {
+func (r *reddit) buildURL(query string, page int, f Filters) string {
 	params := url.Values{}
 	params.Set("q", query)
 	params.Set("limit", "25")
 	if page > 1 {
 		params.Set("after", fmt.Sprintf("t%d", (page-1)*25))
 	}
+	setRedditFilters(params, f)
 	return "https://www.reddit.com/search.json?" + params.Encode()
+}
+
+func (*reddit) FiltersTime(c Category, t TimeRange) bool {
+	return t != AnyTime
+}
+
+// setRedditFilters sets the time range and adult content parameters. Adult
+// posts are excluded by default.
+func setRedditFilters(params url.Values, f Filters) {
+	if f.Time != AnyTime {
+		params.Set("t", string(f.Time))
+	}
+	if f.Safe == SafeOff {
+		params.Set("include_over_18", "on")
+	}
 }
 
 func (r *reddit) parseResponse(body []byte, page int) ([]SearchResult, error) {

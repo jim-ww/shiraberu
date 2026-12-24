@@ -90,6 +90,7 @@ func (r *reddit) searchPosts(ctx context.Context, query string, page int) ([]red
 	params.Set("limit", "100")
 	params.Set("type", "link")
 	params.Set("raw_json", "1")
+	setRedditFilters(params, FiltersFrom(ctx))
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
