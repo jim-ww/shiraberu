@@ -178,7 +178,7 @@ type timeProvider struct {
 	got *providers.Filters
 }
 
-func (p timeProvider) FiltersTime(providers.Category) bool { return true }
+func (p timeProvider) FiltersTime(providers.Category, providers.TimeRange) bool { return true }
 
 func (p timeProvider) Search(ctx context.Context, q string, page int) ([]providers.SearchResult, error) {
 	*p.got = providers.FiltersFrom(ctx)

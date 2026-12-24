@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -31,7 +32,8 @@ func (*Brave) Name() string {
 }
 
 func (b *Brave) Search(ctx context.Context, query string, page int) ([]SearchResult, error) {
-	searchURL := b.buildURL(query, page)
+	f := FiltersFrom(ctx)
+	searchURL := b.buildURL(query, page, f.Time)
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
@@ -46,7 +48,7 @@ func (b *Brave) Search(ctx context.Context, query string, page int) ([]SearchRes
 	header.Set("Sec-Fetch-Site", "same-origin")
 	header.Set("Sec-Fetch-User", "?1")
 	header.Set("Upgrade-Insecure-Requests", "1")
-	header.Set("Cookie", b.buildCookie())
+	header.Set("Cookie", b.buildCookie(f))
 
 	body, err := b.client.Do(ctx, http.MethodGet, searchURL, header, nil)
 	if err != nil {
@@ -67,24 +69,51 @@ func (b *Brave) Search(ctx context.Context, query string, page int) ([]SearchRes
 	return results, nil
 }
 
-func (b *Brave) buildURL(query string, page int) string {
-	offset := ""
+func (b *Brave) buildURL(query string, page int, t TimeRange) string {
+	q := url.Values{"q": {query}, "source": {"web"}}
 	if page > 0 {
-		offset = fmt.Sprintf("&offset=%d", page)
+		q.Set("offset", strconv.Itoa(page))
 	}
-	return fmt.Sprintf(
-		"https://search.brave.com/search?q=%s&source=web%s",
-		url.QueryEscape(query),
-		offset,
-	)
+	if tf := braveTime(t); tf != "" {
+		q.Set("tf", tf)
+	}
+	return "https://search.brave.com/search?" + q.Encode()
 }
 
-func (b *Brave) buildCookie() string {
-	return strings.Join([]string{
-		"safesearch=" + b.safeSearchCookie(),
+// FiltersTime reports that web search filters by time.
+func (*Brave) FiltersTime(c Category, _ TimeRange) bool {
+	return c == CategoryWeb
+}
+
+// braveTime returns the tf parameter for t.
+func braveTime(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "pd"
+	case PastWeek:
+		return "pw"
+	case PastMonth:
+		return "pm"
+	case PastYear:
+		return "py"
+	}
+	return ""
+}
+
+func (b *Brave) buildCookie(f Filters) string {
+	safe := b.safeSearchCookie()
+	if f.Safe != SafeDefault {
+		safe = string(f.Safe)
+	}
+	cookies := []string{
+		"safesearch=" + safe,
 		"useLocation=0",
 		"summarizer=0",
-	}, "; ")
+	}
+	if f.Region != "" {
+		cookies = append(cookies, "country="+f.Country(), "ui_lang="+strings.ToLower(f.Region))
+	}
+	return strings.Join(cookies, "; ")
 }
 
 func (b *Brave) safeSearchCookie() string {

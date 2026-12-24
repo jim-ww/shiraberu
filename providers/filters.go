@@ -100,13 +100,14 @@ func FiltersFrom(ctx context.Context) Filters {
 	return f
 }
 
-// TimeFilterer is implemented by providers that apply Filters.Time in some categories.
+// TimeFilterer is implemented by providers that can apply Filters.Time.
 type TimeFilterer interface {
-	FiltersTime(c Category) bool
+	// FiltersTime reports whether searches in c are limited to results from t.
+	FiltersTime(c Category, t TimeRange) bool
 }
 
-// FiltersTime reports whether p applies Filters.Time to searches in c.
-func FiltersTime(p SearchProvider, c Category) bool {
-	t, ok := p.(TimeFilterer)
-	return ok && t.FiltersTime(c)
+// FiltersTime reports whether p limits searches in c to results from t.
+func FiltersTime(p SearchProvider, c Category, t TimeRange) bool {
+	tf, ok := p.(TimeFilterer)
+	return ok && tf.FiltersTime(c, t)
 }

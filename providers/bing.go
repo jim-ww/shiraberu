@@ -35,7 +35,7 @@ func (b *Bing) Search(ctx context.Context, query string, page int) ([]SearchResu
 	header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
 	header.Set("Accept-Language", "en-US,en;q=0.9")
 	header.Set("Referer", "https://www.bing.com/")
-	header.Set("Cookie", b.buildBingCookie())
+	header.Set("Cookie", strings.Join(append([]string{b.buildBingCookie()}, bingFilterCookies(FiltersFrom(ctx))...), "; "))
 
 	body, err := b.client.Do(ctx, http.MethodGet, searchURL, header, nil)
 	if err != nil {
@@ -62,6 +62,21 @@ func (*Bing) buildURL(query string, page int) string {
 		return fmt.Sprintf("https://www.bing.com/search?q=%s", q)
 	}
 	return fmt.Sprintf("https://www.bing.com/search?q=%s&first=%d", q, page*10+1)
+}
+
+// bingFilterCookies returns cookies setting the market and adult filter of f.
+// The mkt parameter is not used as it makes Bing return no results.
+func bingFilterCookies(f Filters) []string {
+	var cookies []string
+	if f.Region != "" {
+		cookies = append(cookies,
+			fmt.Sprintf("_EDGE_CD=m=%s&u=%s", strings.ToLower(f.Region), f.Lang()),
+			fmt.Sprintf("_EDGE_S=mkt=%s&ui=%s", strings.ToLower(f.Region), f.Lang()))
+	}
+	if f.Safe != SafeDefault {
+		cookies = append(cookies, "SRCHHPGUSR=ADLT="+strings.ToUpper(string(f.Safe)))
+	}
+	return cookies
 }
 
 func (b *Bing) parseResults(doc *goquery.Document, page int) []SearchResult {

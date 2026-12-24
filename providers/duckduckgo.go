@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -32,13 +33,18 @@ func (d *DuckDuckGo) Search(
 	query string,
 	page int,
 ) ([]SearchResult, error) {
-	searchURL := d.buildURL(query, page)
+	f := FiltersFrom(ctx)
+	searchURL := d.buildURL(query, page, f)
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0")
 	header.Set("Referer", "https://google.com/")
 	header.Set("Content-Type", "application/x-www-form-urlencoded")
-	header.Set("Cookie", "kl=wt-wt")
+	cookie := "kl=" + ddgRegion(f)
+	if kp := ddgSafeSearch(f.Safe); kp != "" {
+		cookie += "; kp=" + kp
+	}
+	header.Set("Cookie", cookie)
 
 	body, err := d.client.Do(ctx, http.MethodGet, searchURL, header, nil)
 	if err != nil {
@@ -65,24 +71,75 @@ func (d *DuckDuckGo) Search(
 	return results, nil
 }
 
-func (d *DuckDuckGo) buildURL(query string, page int) string {
-	q := url.QueryEscape(query)
-
-	if page == 0 {
-		return fmt.Sprintf(
-			"https://html.duckduckgo.com/html/?q=%s&s=&dc=&v=1&o=json&api=/d.js",
-			q,
-		)
+func (d *DuckDuckGo) buildURL(query string, page int, f Filters) string {
+	q := url.Values{"q": {query}, "v": {"1"}, "o": {"json"}, "api": {"/d.js"}, "kl": {ddgRegion(f)}}
+	if df := ddgTime(f.Time); df != "" {
+		q.Set("df", df)
 	}
-
+	if kp := ddgSafeSearch(f.Safe); kp != "" {
+		q.Set("kp", kp)
+	}
+	if page == 0 {
+		q.Set("s", "")
+		q.Set("dc", "")
+		return "https://html.duckduckgo.com/html/?" + q.Encode()
+	}
 	offset := page * 30
+	q.Set("s", strconv.Itoa(offset))
+	q.Set("dc", strconv.Itoa(offset+1))
+	return "https://duckduckgo.com/html/?" + q.Encode()
+}
 
-	return fmt.Sprintf(
-		"https://duckduckgo.com/html/?q=%s&s=%d&dc=%d&v=1&o=json&api=/d.js",
-		q,
-		offset,
-		offset+1,
-	)
+// FiltersTime reports that web search filters by any time range, and video
+// search by day, week or month.
+func (*DuckDuckGo) FiltersTime(c Category, t TimeRange) bool {
+	switch c {
+	case CategoryWeb:
+		return true
+	case CategoryVideos:
+		return t != PastYear
+	}
+	return false
+}
+
+// ddgTime returns the df parameter for t.
+func ddgTime(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "d"
+	case PastWeek:
+		return "w"
+	case PastMonth:
+		return "m"
+	case PastYear:
+		return "y"
+	}
+	return ""
+}
+
+// ddgSafeSearch returns the kp parameter for s, empty for the default.
+func ddgSafeSearch(s SafeSearch) string {
+	switch s {
+	case SafeOff:
+		return "-2"
+	case SafeModerate:
+		return "-1"
+	case SafeStrict:
+		return "1"
+	}
+	return ""
+}
+
+// ddgRegion returns the kl parameter: country-language, e.g. "us-en", or "wt-wt" for no region.
+func ddgRegion(f Filters) string {
+	if f.Region == "" {
+		return "wt-wt"
+	}
+	country := f.Country()
+	if country == "gb" {
+		country = "uk"
+	}
+	return country + "-" + f.Lang()
 }
 
 func (d *DuckDuckGo) parseResults(doc *goquery.Document, page int) []SearchResult {

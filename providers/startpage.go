@@ -87,9 +87,10 @@ func (s *startpage) Search(ctx context.Context, query string, page int) ([]Searc
 		return nil, fmt.Errorf("failed to get SC token: %w", err)
 	}
 
-	formData := s.buildFormData(query, page, scToken)
+	f := FiltersFrom(ctx)
+	formData := s.buildFormData(query, page, scToken, f)
 
-	cookie := s.buildPreferencesCookie()
+	cookie := s.buildPreferencesCookie(f)
 
 	header := http.Header{}
 	header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -185,17 +186,17 @@ func (s *startpage) getScToken(ctx context.Context) (string, error) {
 }
 
 // buildFormData constructs the POST form data.
-func (s *startpage) buildFormData(query string, page int, scToken string) url.Values {
+func (s *startpage) buildFormData(query string, page int, scToken string, f Filters) url.Values {
 	data := url.Values{}
 	data.Set("query", query)
 	data.Set("cat", "web")
 	data.Set("t", "device")
 	data.Set("sc", scToken)
-	data.Set("with_date", "")
+	data.Set("with_date", startpageTime(f.Time))
 	data.Set("abd", "1")
 	data.Set("abe", "1")
 	data.Set("qsr", "all")
-	data.Set("qadf", s.safeSearchMap())
+	data.Set("qadf", s.safeSearchMap(f.Safe))
 	data.Set("language", s.language)
 	data.Set("lui", s.language)
 
@@ -208,8 +209,8 @@ func (s *startpage) buildFormData(query string, page int, scToken string) url.Va
 }
 
 // buildPreferencesCookie constructs the preferences cookie.
-func (s *startpage) buildPreferencesCookie() string {
-	safe := s.safeSearchMap()
+func (s *startpage) buildPreferencesCookie(f Filters) string {
+	safe := s.safeSearchMap(f.Safe)
 	cookie := map[string]string{
 		"date_time":                   "world",
 		"disable_family_filter":       safe,
@@ -227,7 +228,9 @@ func (s *startpage) buildPreferencesCookie() string {
 		cookie["language"] = s.language
 		cookie["language_ui"] = s.language
 	}
-	if s.region != "" && s.region != "all" {
+	if f.Region != "" {
+		cookie["search_results_region"] = f.Region
+	} else if s.region != "" && s.region != "all" {
 		cookie["search_results_region"] = s.region
 	}
 
@@ -238,8 +241,38 @@ func (s *startpage) buildPreferencesCookie() string {
 	return "preferences=" + strings.Join(parts, "N1N")
 }
 
-func (s *startpage) safeSearchMap() string {
-	switch s.safeSearch {
+// FiltersTime reports that web search filters by time.
+func (*startpage) FiltersTime(c Category, _ TimeRange) bool {
+	return c == CategoryWeb
+}
+
+// startpageTime returns the with_date parameter for t.
+func startpageTime(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "d"
+	case PastWeek:
+		return "w"
+	case PastMonth:
+		return "m"
+	case PastYear:
+		return "y"
+	}
+	return ""
+}
+
+// safeSearchMap returns the family filter level for safe, or the configured one by default.
+func (s *startpage) safeSearchMap(safe SafeSearch) string {
+	level := s.safeSearch
+	switch safe {
+	case SafeOff:
+		level = 0
+	case SafeModerate:
+		level = 1
+	case SafeStrict:
+		level = 2
+	}
+	switch level {
 	case 1:
 		return "moderate"
 	case 2:

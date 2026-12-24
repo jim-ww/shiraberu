@@ -26,12 +26,13 @@ func (d *DuckDuckGo) SearchVideos(ctx context.Context, query string, page int) (
 		return nil, err
 	}
 
+	f := FiltersFrom(ctx)
 	q := url.Values{}
 	q.Set("q", query)
 	q.Set("o", "json")
-	q.Set("l", "wt-wt")
-	q.Set("f", ",,,")
-	q.Set("p", "1")
+	q.Set("l", ddgRegion(f))
+	q.Set("f", ddgVideoFilter(f.Time))
+	q.Set("p", ddgVideoSafeSearch(f.Safe))
 	q.Set("s", strconv.Itoa(page*ddgVideosPerPage))
 	q.Set("vqd", vqd)
 
@@ -48,6 +49,22 @@ func (d *DuckDuckGo) SearchVideos(ctx context.Context, query string, page int) (
 		return nil, nil
 	}
 	return results, nil
+}
+
+// ddgVideoFilter returns the f parameter of video search for t.
+func ddgVideoFilter(t TimeRange) string {
+	if t == PastDay || t == PastWeek || t == PastMonth {
+		return "publishedAfter:" + ddgTime(t) + ",,,"
+	}
+	return ",,,"
+}
+
+// ddgVideoSafeSearch returns the p parameter of video search: -1 turns safe search off.
+func ddgVideoSafeSearch(s SafeSearch) string {
+	if s == SafeOff {
+		return "-1"
+	}
+	return "1"
 }
 
 // fetchVQD gets the per-query token required by DuckDuckGo's JSON endpoints.

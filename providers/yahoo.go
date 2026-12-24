@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -97,14 +98,15 @@ func (y *Yahoo) Search(ctx context.Context, query string, page int) ([]SearchRes
 		return nil, nil
 	}
 
-	searchURL := y.buildURL(query, page)
+	f := FiltersFrom(ctx)
+	searchURL := y.buildURL(query, page, f)
 
 	header := http.Header{}
 	header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 	header.Set("Referer", "https://google.com/")
 	header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	header.Set("Accept-Language", "en-US,en;q=0.9")
-	header.Set("Cookie", "sB="+y.buildSBCookie())
+	header.Set("Cookie", "sB="+y.buildSBCookie(f))
 
 	body, err := y.client.Do(ctx, http.MethodGet, searchURL, header, nil)
 	if err != nil {
@@ -129,22 +131,53 @@ func (y *Yahoo) Search(ctx context.Context, query string, page int) ([]SearchRes
 	return results, nil
 }
 
-func (y *Yahoo) buildURL(query string, page int) string {
-	q := url.QueryEscape(query)
-	if page <= 1 {
-		return fmt.Sprintf("https://%s/search/?p=%s", y.domain, q)
+func (y *Yahoo) buildURL(query string, page int, f Filters) string {
+	domain := y.domain
+	if f.Region != "" {
+		domain = yahooDomain(f.Lang(), strings.ToUpper(f.Country()))
 	}
-	b := (page-1)*10 + 1
-	return fmt.Sprintf("https://%s/search/?p=%s&b=%d", y.domain, q, b)
+	q := url.Values{"p": {query}}
+	if page > 1 {
+		q.Set("b", strconv.Itoa((page-1)*10+1))
+	}
+	if btf := yahooTime(f.Time); btf != "" {
+		q.Set("age", "1"+btf)
+		q.Set("btf", btf)
+		q.Set("fr2", "time")
+	}
+	return fmt.Sprintf("https://%s/search/?%s", domain, q.Encode())
+}
+
+// FiltersTime reports that web search filters by day, week or month.
+func (*Yahoo) FiltersTime(c Category, t TimeRange) bool {
+	return c == CategoryWeb && yahooTime(t) != ""
+}
+
+// yahooTime returns the btf parameter for t, empty if unsupported.
+func yahooTime(t TimeRange) string {
+	switch t {
+	case PastDay:
+		return "d"
+	case PastWeek:
+		return "w"
+	case PastMonth:
+		return "m"
+	}
+	return ""
 }
 
 func (y *Yahoo) computeDomain() string {
-	langCode := yahooLanguages[y.language]
+	return yahooDomain(y.language, y.region)
+}
+
+// yahooDomain returns the search domain for an ISO 639-1 language and a two-letter region.
+func yahooDomain(lang, region string) string {
+	langCode := yahooLanguages[lang]
 	if langCode == "" {
 		langCode = "any"
 	}
-	if y.region != "" {
-		if d, ok := yahooRegion2domain[y.region]; ok {
+	if region != "" {
+		if d, ok := yahooRegion2domain[region]; ok {
 			return d
 		}
 	}
@@ -154,12 +187,24 @@ func (y *Yahoo) computeDomain() string {
 	return fmt.Sprintf("%s.search.yahoo.com", langCode)
 }
 
-func (y *Yahoo) buildSBCookie() string {
-	langCode := yahooLanguages[y.language]
+func (y *Yahoo) buildSBCookie(f Filters) string {
+	lang, safe := y.language, y.safeSearch
+	if f.Region != "" {
+		lang = f.Lang()
+	}
+	switch f.Safe {
+	case SafeOff:
+		safe = 0
+	case SafeModerate:
+		safe = 1
+	case SafeStrict:
+		safe = 2
+	}
+	langCode := yahooLanguages[lang]
 	if langCode == "" {
 		langCode = "any"
 	}
-	vm := map[int]string{0: "p", 1: "i", 2: "r"}[y.safeSearch]
+	vm := map[int]string{0: "p", 1: "i", 2: "r"}[safe]
 	vl := fmt.Sprintf("lang_%s", langCode)
 	return fmt.Sprintf("v=1&vm=%s&fl=1&vl=%s&pn=10&rw=new&userset=1", vm, vl)
 }

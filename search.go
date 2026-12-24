@@ -133,7 +133,7 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 		if !ok {
 			continue
 		}
-		if req.Filters.Time != providers.AnyTime && !providers.FiltersTime(p, req.Category) {
+		if req.Filters.Time != providers.AnyTime && !providers.FiltersTime(p, req.Category, req.Filters.Time) {
 			skipped = append(skipped, p.Name())
 			continue
 		}

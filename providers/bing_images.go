@@ -21,6 +21,7 @@ func (b *Bing) SearchImages(ctx context.Context, query string, page int) ([]Sear
 	q.Set("q", query)
 	q.Set("first", strconv.Itoa(page*bingImagesPerPage+1))
 	q.Set("count", strconv.Itoa(bingImagesPerPage))
+	f := FiltersFrom(ctx)
 	searchURL := "https://www.bing.com/images/async?" + q.Encode()
 
 	header := http.Header{}
@@ -28,6 +29,9 @@ func (b *Bing) SearchImages(ctx context.Context, query string, page int) ([]Sear
 	header.Set("Accept", "text/html")
 	header.Set("Accept-Language", "en-US,en;q=0.9")
 	header.Set("Referer", "https://www.bing.com/images")
+	if cookies := bingFilterCookies(f); len(cookies) > 0 {
+		header.Set("Cookie", strings.Join(cookies, "; "))
+	}
 
 	body, err := b.client.Do(ctx, http.MethodGet, searchURL, header, nil)
 	if err != nil {
