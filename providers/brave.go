@@ -36,18 +36,9 @@ func (b *Brave) Search(ctx context.Context, query string, page int) ([]SearchRes
 	searchURL := b.buildURL(query, page, f.Time)
 
 	header := http.Header{}
-	header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-	header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
+	header.Set("User-Agent", "curl/8.11.1")
+	header.Set("Accept", "text/html")
 	header.Set("Accept-Language", "en-US,en;q=0.9")
-	header.Set("Referer", "https://search.brave.com/")
-	header.Set("Sec-Ch-Ua", `"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"`)
-	header.Set("Sec-Ch-Ua-Mobile", "?0")
-	header.Set("Sec-Ch-Ua-Platform", `"Windows"`)
-	header.Set("Sec-Fetch-Dest", "document")
-	header.Set("Sec-Fetch-Mode", "navigate")
-	header.Set("Sec-Fetch-Site", "same-origin")
-	header.Set("Sec-Fetch-User", "?1")
-	header.Set("Upgrade-Insecure-Requests", "1")
 	header.Set("Cookie", b.buildCookie(f))
 
 	body, err := b.client.Do(ctx, http.MethodGet, searchURL, header, nil)
