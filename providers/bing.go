@@ -52,6 +52,9 @@ func (b *Bing) Search(ctx context.Context, query string, page int) ([]SearchResu
 	if len(results) == 0 {
 		return nil, nil
 	}
+	if !relatedToQuery(query, results) {
+		return nil, ErrUnrelatedResults
+	}
 
 	return results, nil
 }
