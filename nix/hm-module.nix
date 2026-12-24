@@ -27,6 +27,8 @@ let
     ++ lib.optional (cfg.cache.directory != null) "-d=${cfg.cache.directory}"
     ++ lib.optional (cfg.cache.ttl != null) "-ttl=${cfg.cache.ttl}"
     ++ lib.optional (cfg.cache.maxEntries != null) "-max-cache=${toString cfg.cache.maxEntries}"
+    ++ lib.optional (cfg.domains.block != [ ]) "-block=${lib.concatStringsSep "," cfg.domains.block}"
+    ++ lib.optional (cfg.domains.boost != [ ]) "-boost=${lib.concatStringsSep "," cfg.domains.boost}"
     ++ lib.optional (cfg.ui != null) "-ui=${cfg.ui}"
     ++ cfg.extraArgs;
 in
@@ -130,6 +132,34 @@ in
         type = types.nullOr types.ints.positive;
         default = null;
         description = "Maximum number of cached searches.";
+      };
+    };
+
+    domains = {
+      block = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        example = [
+          "pinterest.*"
+          "*.quora.com"
+        ];
+        description = ''
+          Domain patterns to hide results from, added to those in
+          `$XDG_CONFIG_HOME/shiraberu/block`. A pattern matches a host or any of
+          its parent domains, `*` matches any characters.
+        '';
+      };
+      boost = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        example = [
+          "github.com"
+          "wikipedia.org"
+        ];
+        description = ''
+          Domain patterns to move to the top of results, added to those in
+          `$XDG_CONFIG_HOME/shiraberu/boost`.
+        '';
       };
     };
 

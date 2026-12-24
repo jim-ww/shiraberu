@@ -72,6 +72,8 @@ Flags:
   -url string        fetch this URL and print its content as GitHub-flavored markdown, skipping search
   -serve string      serve a web UI and JSON API on this address (default 127.0.0.1:7777 if given without a value)
   -ui string         directory with custom web UI (see below)
+  -block string      comma-separated domain patterns to hide results from (see Domain rules)
+  -boost string      comma-separated domain patterns to move to the top
   -v                 verbose output
 ```
 
@@ -95,7 +97,7 @@ Run as a local search engine for your browser:
 shiraberu -serve -p ddg,brave
 ```
 
-Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `c` (category), `p` (providers), `page`, `f=json`, `sel=all` (redirect to all providers of the category), `sel=none` (show the provider list with none selected, without searching).
+Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `c` (category), `p` (providers), `page`, `f=json`, `sel=all` (redirect to all providers of the category), `sel=none` (show the provider list with none selected, without searching), `view=grid` or `view=list` (video results layout, remembered in a cookie).
 
 #### Custom UI
 
@@ -106,7 +108,7 @@ shiraberu -serve 127.0.0.1:7777 -ui ~/.config/shiraberu/ui
 ```
 
 - `search.html` in that directory replaces the built-in page. It is a Go [`html/template`](https://pkg.go.dev/html/template); start from [the built-in one](cmd/shiraberu/templates/search.html).
-- If `search.html` defines `head`, `result` and `foot` blocks, results are streamed: `head` is sent first, then `result` for each result as it arrives (with the result's fields plus `.Category`), then `foot`. Otherwise the whole page is rendered once the search finishes.
+- If `search.html` defines `head`, `result` and `foot` blocks, results are streamed: `head` is sent first, then `result` for each result as it arrives (with the result's fields plus `.Category`, `.Query` and `.Index`, its position on the page from 0), then `foot`. Otherwise the whole page is rendered once the search finishes.
 - `read.html` replaces the text view at `/read?url=...`, which shows a page's content as plain HTML. Its fields are `.URL`, `.Content`, `.Error` and `.Back` (link to the results it was opened from).
 - Every file in the directory is served under `/ui/` (e.g. `/ui/style.css`).
 
@@ -121,19 +123,38 @@ Template data:
 | `.Available` | provider names supporting current category               |
 | `.Selected`  | map of providers in use, keyed by name                   |
 | `.Page`      | current page, starting at 0                              |
-| `.Results`   | results, each with `.Title`, `.URL`, `.Description`, `.Provider`, `.Page`, `.Position`; images and videos also have `.Thumbnail`, images `.ImageURL`, `.Width`, `.Height`, videos `.Duration`, `.Author`, `.Published` |
+| `.Results`   | results, each with `.Title`, `.URL`, `.Description`, `.Provider`, `.AlsoFrom` (other providers that returned it), `.Boosted`, `.Page`, `.Position`; images and videos also have `.Thumbnail`, images `.ImageURL`, `.Width`, `.Height`, videos `.Duration`, `.Author`, `.Published` |
 | `.Error`     | error message, if any                                    |
 | `.Failed`    | map of provider name to error, for providers that failed |
 | `.Elapsed`   | search duration, e.g. `0.84s`                            |
+| `.Counts`    | results per provider, each with `.Name` and `.N`, only providers with results |
+| `.LateAlso`  | other providers found for results already streamed, each with `.Index` and `.Names` (comma-separated) |
+| `.JSONURL`   | link to the current page as JSON                         |
 | `.NextURL`   | link to next page, empty if none                         |
 | `.PrevURL`   | link to previous page, empty if none                     |
+| `.PrevPage`, `.NextPage` | `page` parameter of the previous and next page |
 | `.Picking`   | providers are being chosen: none selected and no search made |
 | `.AllURL`    | link to the query with all providers of the category, empty if all are used |
-| `.Pages`     | links to nearby pages, each with `.Num` (from 1), `.URL`, `.Current` |
+| `.Pages`     | links to nearby pages, each with `.Num` (from 1), `.Index` (`page` parameter, from 0), `.URL`, `.Current` |
+| `.Grid`      | video results are shown as a grid; `.GridURL` and `.ListURL` switch the view |
 
-Template functions: `crumbs URL` splits a URL for display into `.Host` (without `www.`) and `.Path` (decoded path segments).
+Template functions: `crumbs URL` splits a URL for display into `.Host` (without `www.`) and `.Path` (decoded path segments); `add a b` returns `a + b`.
 
 For a fully custom frontend, use the JSON API (`/search?q=...&f=json`) instead.
+
+### Domain rules
+
+Hide results from some domains and move others to the top with `-block` and `-boost`, or list patterns in `~/.config/shiraberu/block` and `~/.config/shiraberu/boost` (`$XDG_CONFIG_HOME`), one per line, `#` starting a comment. Patterns from flags and files are combined. The web server reads the files again when they change.
+
+A pattern matches a host (without `www.`) or any of its parent domains, and `*` matches any characters:
+
+```
+pinterest.*      # www.pinterest.com, pinterest.co.uk
+quora.com        # quora.com, es.quora.com
+*.fandom.com     # any subdomain of fandom.com, not fandom.com itself
+```
+
+Boosted results keep their relative order and are marked with `"boosted": true` in JSON.
 
 Fetch a page and print it as GitHub-flavored markdown:
 
@@ -162,7 +183,8 @@ Control layout with `-separator` (between results) and `-field-separator` (betwe
       "description": "Go is an open source programming language...",
       "page": 0,
       "position": 0,
-      "provider": "duckduckgo"
+      "provider": "duckduckgo",
+      "also_from": ["brave"]
     }
   ],
   "has_more": true,
@@ -171,7 +193,7 @@ Control layout with `-separator` (between results) and `-field-separator` (betwe
 }
 ```
 
-`errors` lists providers that failed, and is omitted when none did.
+`errors` lists providers that failed, and is omitted when none did. `also_from` lists other providers that returned the same result.
 
 ---
 
@@ -214,6 +236,7 @@ sudo mv shiraberu /usr/local/bin/
     };
     timeout = "10s";
     cache.ttl = "1h";
+    domains.block = [ "pinterest.*" ];
     # ui = ./shiraberu-ui;  # custom search.html / read.html
   };
 }
