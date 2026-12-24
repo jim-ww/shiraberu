@@ -171,3 +171,38 @@ func TestSearchAlsoFrom(t *testing.T) {
 		}
 	}
 }
+
+// timeProvider filters by time and returns one result per page, recording the filters it got.
+type timeProvider struct {
+	fakeProvider
+	got *providers.Filters
+}
+
+func (p timeProvider) FiltersTime(providers.Category) bool { return true }
+
+func (p timeProvider) Search(ctx context.Context, q string, page int) ([]providers.SearchResult, error) {
+	*p.got = providers.FiltersFrom(ctx)
+	return p.fakeProvider.Search(ctx, q, page)
+}
+
+func TestSearchTimeFilterSkipsProviders(t *testing.T) {
+	var got providers.Filters
+	f := providers.Filters{Time: providers.PastWeek, Safe: providers.SafeStrict, Region: "de-DE"}
+	resp := search(t, SearchRequest{Query: "q", Filters: f},
+		fakeProvider{name: "plain", pages: 1, perPage: 1},
+		timeProvider{fakeProvider{name: "timed", pages: 1, perPage: 1}, &got},
+	)
+	if len(resp.Results) != 1 || resp.Results[0].Provider != "timed" {
+		t.Fatalf("got %+v, want one result from timed", resp.Results)
+	}
+	if !slices.Equal(resp.Skipped, []string{"plain"}) {
+		t.Errorf("skipped = %v, want [plain]", resp.Skipped)
+	}
+	if got != f {
+		t.Errorf("provider got filters %+v, want %+v", got, f)
+	}
+	_, err := Search(t.Context(), SearchRequest{Query: "q", Filters: f}, WithProviders(fakeProvider{name: "plain", pages: 1, perPage: 1}))
+	if !errors.Is(err, ErrNoTimeFilter) {
+		t.Errorf("err = %v, want ErrNoTimeFilter", err)
+	}
+}

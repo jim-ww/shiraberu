@@ -25,7 +25,10 @@ type SearchRequest struct {
 	MaxResults    int
 	StartFromPage int
 	// Category to search in, web by default. Providers that don't support it are skipped.
-	Category        providers.Category
+	Category providers.Category
+	// Filters applied by providers that support them. With a time range set,
+	// providers that can't filter by time are skipped.
+	Filters         providers.Filters
 	providers       []providers.SearchProvider
 	providerLimiter map[string]*rate.Limiter
 	normalizeURL    func(url string) (normalized string)
@@ -41,9 +44,14 @@ type SearchResponse struct {
 	RequestsMade uint64                   `json:"requests_made"`
 	// Errors maps provider names to the first error each one returned.
 	Errors map[string]string `json:"errors,omitempty"`
+	// Skipped lists providers left out because they can't apply the time range.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
-var ErrUnsupportedCategory = errors.New("no provider supports category")
+var (
+	ErrUnsupportedCategory = errors.New("no provider supports category")
+	ErrNoTimeFilter        = errors.New("no provider can filter by time")
+)
 
 type Option func(SearchRequest) SearchRequest
 
@@ -94,7 +102,8 @@ func WithDebugLogging() Option {
 
 func cacheKey(req SearchRequest, providers []string) string {
 	encodedQuery := base64.StdEncoding.EncodeToString([]byte(strings.ToLower(req.Query)))
-	return fmt.Sprintf("category:%s|page:%d|min:%d|max:%d|providers:%s|block:%s|boost:%s|query:%s", req.Category, req.StartFromPage, req.MinResults, req.MaxResults, strings.Join(providers, ","), strings.Join(req.block, ","), strings.Join(req.boost, ","), encodedQuery)
+	f := req.Filters
+	return fmt.Sprintf("category:%s|page:%d|min:%d|max:%d|providers:%s|block:%s|boost:%s|time:%s|safe:%s|region:%s|query:%s", req.Category, req.StartFromPage, req.MinResults, req.MaxResults, strings.Join(providers, ","), strings.Join(req.block, ","), strings.Join(req.boost, ","), f.Time, f.Safe, f.Region, encodedQuery)
 }
 
 func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchResponse, error) {
@@ -118,19 +127,29 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 	}
 	searchers := []searcher{}
 	names := []string{}
+	var skipped []string
 	for _, p := range req.providers {
-		if search, ok := providers.SearchFuncFor(p, req.Category); ok {
-			searchers = append(searchers, searcher{p.Name(), search})
-			names = append(names, p.Name())
+		search, ok := providers.SearchFuncFor(p, req.Category)
+		if !ok {
+			continue
 		}
+		if req.Filters.Time != providers.AnyTime && !providers.FiltersTime(p, req.Category) {
+			skipped = append(skipped, p.Name())
+			continue
+		}
+		searchers = append(searchers, searcher{p.Name(), search})
+		names = append(names, p.Name())
 	}
 	if len(searchers) == 0 {
+		if len(skipped) > 0 {
+			return SearchResponse{Skipped: skipped}, fmt.Errorf("%w: %s", ErrNoTimeFilter, strings.Join(skipped, ", "))
+		}
 		return SearchResponse{}, fmt.Errorf("%w: %s", ErrUnsupportedCategory, req.Category)
 	}
 
 	cacheKey := cacheKey(req, names)
 
-	var resp SearchResponse
+	resp := SearchResponse{Skipped: skipped}
 
 	if req.cache != nil {
 		if v, exists := req.cache.Get(cacheKey); exists {
@@ -152,7 +171,7 @@ func Search(ctx context.Context, req SearchRequest, opts ...Option) (SearchRespo
 		}
 	}
 
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(providers.WithFilters(ctx, req.Filters))
 	defer cancel()
 
 	resultsChan := make(chan providers.SearchResult)
