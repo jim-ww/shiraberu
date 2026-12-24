@@ -72,6 +72,9 @@ Flags:
   -url string        fetch this URL and print its content as GitHub-flavored markdown, skipping search
   -serve string      serve a web UI and JSON API on this address (default 127.0.0.1:7777 if given without a value)
   -ui string         directory with custom web UI (see below)
+  -time string       only results from the past day, week, month or year (see Filters)
+  -safe string       safe search: off, moderate or strict (default: each provider's own)
+  -region string     region as language-COUNTRY, e.g. en-US or de-DE
   -block string      comma-separated domain patterns to hide results from (see Domain rules)
   -boost string      comma-separated domain patterns to move to the top
   -v                 verbose output
@@ -97,7 +100,7 @@ Run as a local search engine for your browser:
 shiraberu -serve -p ddg,brave
 ```
 
-Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `c` (category), `p` (providers), `page`, `f=json`, `sel=all` (redirect to all providers of the category), `sel=none` (show the provider list with none selected, without searching), `view=grid` or `view=list` (video results layout, remembered in a cookie).
+Open `http://127.0.0.1:7777` and add it as a search engine (it advertises itself via OpenSearch), or add it manually with `http://127.0.0.1:7777/search?q=%s`. Per-request params: `q`, `c` (category), `p` (providers), `page`, `f=json`, `sel=all` (redirect to all providers of the category), `sel=none` (show the provider list with none selected, without searching), `view=grid` or `view=list` (video results layout, remembered in a cookie), `time`, `safe` and `region` (filters, default to the flags).
 
 #### Custom UI
 
@@ -130,6 +133,10 @@ Template data:
 | `.Counts`    | results per provider, each with `.Name` and `.N`, only providers with results |
 | `.LateAlso`  | other providers found for results already streamed, each with `.Index` and `.Names` (comma-separated) |
 | `.JSONURL`   | link to the current page as JSON                         |
+| `.Time`, `.Safe`, `.Region` | filters in use, empty if none          |
+| `.TimeLinks`, `.SafeLinks` | links to the query with each time range and safe search level, each with `.Name`, `.URL`, `.Active` |
+| `.Regions`   | regions to choose from, including the one in use         |
+| `.Skipped`   | providers left out because they can't filter by the time range |
 | `.NextURL`   | link to next page, empty if none                         |
 | `.PrevURL`   | link to previous page, empty if none                     |
 | `.PrevPage`, `.NextPage` | `page` parameter of the previous and next page |
@@ -141,6 +148,10 @@ Template data:
 Template functions: `crumbs URL` splits a URL for display into `.Host` (without `www.`) and `.Path` (decoded path segments); `add a b` returns `a + b`.
 
 For a fully custom frontend, use the JSON API (`/search?q=...&f=json`) instead.
+
+### Filters
+
+`-time`, `-safe` and `-region` are applied by the providers that support them (see [Available Providers](#available-providers)). With a time range set, providers that can't filter by it are skipped, so every result is recent; they are listed in `skipped` in JSON and on stderr. Safe search and region are ignored by providers without them. In the web UI they are set per search, with the flags as defaults.
 
 ### Domain rules
 
@@ -189,11 +200,12 @@ Control layout with `-separator` (between results) and `-field-separator` (betwe
   ],
   "has_more": true,
   "requests_made": 2,
-  "errors": { "startpage": "malformed response" }
+  "errors": { "startpage": "malformed response" },
+  "skipped": ["wikipedia"]
 }
 ```
 
-`errors` lists providers that failed, and is omitted when none did. `also_from` lists other providers that returned the same result.
+`errors` lists providers that failed, and is omitted when none did. `skipped` lists providers left out because they can't apply the time range. `also_from` lists other providers that returned the same result.
 
 ---
 
@@ -237,6 +249,8 @@ sudo mv shiraberu /usr/local/bin/
     timeout = "10s";
     cache.ttl = "1h";
     domains.block = [ "pinterest.*" ];
+    region = "en-US";
+    safeSearch = "moderate";
     # ui = ./shiraberu-ui;  # custom search.html / read.html
   };
 }
@@ -360,23 +374,40 @@ Each provider may expose its own configuration options — see the [`providers`]
 
 ## Available Providers
 
-| Flag         | Provider     |
-|--------------|--------------|
-| `ddg`        | DuckDuckGo   |
-| `startpage`  | Startpage    |
-| `bing`       | Bing         |
-| `yahoo`      | Yahoo        |
-| `brave`      | Brave Search |
-| `reddit`     | Reddit       |
-| `sepiasearch`| SepiaSearch  |
-| `wikipedia`  | Wikipedia    |
-| `yandex`     | Yandex       |
+| Flag | Provider | Categories | Time filter | Safe search | Region |
+|---|---|---|---|---|---|
+| `ddg` | DuckDuckGo | web, videos | web; videos up to a month | ✓ | ✓ |
+| `startpage` | Startpage | web | ✓ | ✓ | ✓ |
+| `bing` | Bing | web, images, videos |  | ✓ | ✓ |
+| `yahoo` | Yahoo | web | up to a month | ✓ | ✓ |
+| `brave` | Brave Search | web | ✓ | ✓ | ✓ |
+| `yandex` | Yandex | web, images, videos | web | ✓ | web |
+| `wikipedia` | Wikipedia | web |  |  | ✓ (language) |
+| `reddit` | Reddit | web, images, videos | ✓ | off only |  |
+| `lemmy` | Lemmy | web, images, videos | ✓ |  |  |
+| `gab` | Gab | web, images, videos |  |  |  |
+| `minds` | Minds | web, images, videos |  | off only |  |
+| `tumblr` | Tumblr | web, images, videos | ✓ |  |  |
+| `desuarchive` | Desuarchive | web, images | ✓ |  |  |
+| `9gag` | 9GAG | images, videos |  |  |  |
+| `commons` | Wikimedia Commons | images, videos | ✓ |  |  |
+| `openverse` | Openverse | images |  | ✓ |  |
+| `archive` | Internet Archive | images, videos | ✓ |  |  |
+| `deviantart` | DeviantArt | images |  |  |  |
+| `sepiasearch` | SepiaSearch | videos | ✓ | ✓ | ✓ (language) |
+| `odysee` | Odysee | videos | ✓ | ✓ |  |
+| `bitchute` | BitChute | videos |  |  |  |
+| `invidious` | Invidious (YouTube) | videos | ✓ |  | ✓ |
+| `piped` | Piped (YouTube) | videos |  |  |  |
+| `niconico` | Niconico | videos | ✓ |  |  |
+| `bilibili` | Bilibili | videos | ✓ |  |  |
+| `dailymotion` | Dailymotion | videos | ✓ | ✓ | ✓ (language) |
 
 ---
 
 ## Contributing
 
-Adding a new provider means implementing the `SearchProvider` interface. See the existing providers in [`providers/`](./providers) for examples. Pull requests are welcome.
+Adding a new provider means implementing the `SearchProvider` interface. To support filters, read them with `providers.FiltersFrom(ctx)` and implement `FiltersTime` if the provider can limit results to a time range. See the existing providers in [`providers/`](./providers) for examples. Pull requests are welcome.
 
 ---
 

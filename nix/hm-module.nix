@@ -29,6 +29,8 @@ let
     ++ lib.optional (cfg.cache.maxEntries != null) "-max-cache=${toString cfg.cache.maxEntries}"
     ++ lib.optional (cfg.domains.block != [ ]) "-block=${lib.concatStringsSep "," cfg.domains.block}"
     ++ lib.optional (cfg.domains.boost != [ ]) "-boost=${lib.concatStringsSep "," cfg.domains.boost}"
+    ++ lib.optional (cfg.safeSearch != null) "-safe=${cfg.safeSearch}"
+    ++ lib.optional (cfg.region != null) "-region=${cfg.region}"
     ++ lib.optional (cfg.ui != null) "-ui=${cfg.ui}"
     ++ cfg.extraArgs;
 in
@@ -161,6 +163,25 @@ in
           `$XDG_CONFIG_HOME/shiraberu/boost`.
         '';
       };
+    };
+
+    safeSearch = mkOption {
+      type = types.nullOr (
+        types.enum [
+          "off"
+          "moderate"
+          "strict"
+        ]
+      );
+      default = null;
+      description = "Default safe search level. `null` keeps each provider's own default.";
+    };
+
+    region = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "en-US";
+      description = "Default region as language-COUNTRY, for providers that support it.";
     };
 
     ui = mkOption {
