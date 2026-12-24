@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	texttemplate "text/template"
@@ -88,6 +89,13 @@ type searchPage struct {
 	GridURL   string                   // link to the current page shown as a grid
 	ListURL   string                   // link to the current page shown as a list
 	JSONURL   string                   // link to the current page as JSON
+	Time      string                   // time range in use: day, week, month, year or empty
+	Safe      string                   // safe search in use: off, moderate, strict or empty for providers' defaults
+	Region    string                   // region in use, e.g. en-US, or empty
+	Regions   []string                 // regions to choose from, including the one in use
+	TimeLinks []tab                    // links to the query with each time range
+	SafeLinks []tab                    // links to the query with each safe search level
+	Skipped   []string                 // providers left out because they can't filter by the time range
 }
 
 // lateAlso lists the other providers of a streamed result, found after it was sent.
@@ -200,6 +208,12 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	filters, keep, err := s.requestFilters(q)
+	if err != nil {
+		fail(searchPage{Query: query, Category: string(cat)}, err)
+		return
+	}
+
 	data := searchPage{
 		Query:     query,
 		Category:  string(cat),
@@ -209,14 +223,32 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		GridURL:   withParam(r.URL, "view", "grid"),
 		ListURL:   withParam(r.URL, "view", "list"),
 		JSONURL:   withParam(r.URL, "f", "json"),
+		Time:      string(filters.Time),
+		Safe:      string(filters.Safe),
+		Region:    filters.Region,
+		Regions:   regionChoices(filters.Region),
+	}
+	for _, t := range []providers.TimeRange{providers.AnyTime, providers.PastDay, providers.PastWeek, providers.PastMonth, providers.PastYear} {
+		name := string(t)
+		if t == providers.AnyTime {
+			name = "any time"
+		}
+		data.TimeLinks = append(data.TimeLinks, tab{Name: name, URL: withParam(r.URL, "time", string(t)), Active: t == filters.Time})
+	}
+	for _, v := range []providers.SafeSearch{providers.SafeDefault, providers.SafeOff, providers.SafeModerate, providers.SafeStrict} {
+		name := string(v)
+		if v == providers.SafeDefault {
+			name = "default"
+		}
+		data.SafeLinks = append(data.SafeLinks, tab{Name: name, URL: withParam(r.URL, "safe", string(v)), Active: v == filters.Safe})
 	}
 	for _, c := range categories {
-		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0), Active: c == cat})
+		data.Tabs = append(data.Tabs, tab{Name: string(c), URL: pageURL(query, "", c, 0, keep), Active: c == cat})
 	}
 
 	switch q.Get("sel") {
 	case "all":
-		http.Redirect(w, r, pageURL(query, strings.Join(data.Available, ","), cat, 0), http.StatusSeeOther)
+		http.Redirect(w, r, pageURL(query, strings.Join(data.Available, ","), cat, 0, keep), http.StatusSeeOther)
 		return
 	case "none":
 		data.Picking = true
@@ -263,6 +295,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		MaxResults:    s.maxResults,
 		StartFromPage: page,
 		Category:      cat,
+		Filters:       filters,
 	}
 	opts := append(append([]shiraberu.Option{}, s.opts...), shiraberu.WithProviders(providersList...))
 	if s.domains != nil {
@@ -286,6 +319,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	resp, err := shiraberu.Search(ctx, req, opts...)
 	data.Elapsed = fmt.Sprintf("%.2fs", time.Since(start).Seconds())
 	data.Failed = resp.Errors
+	data.Skipped = resp.Skipped
 	if errors.Is(err, shiraberu.ErrUnsupportedCategory) && !streaming {
 		fail(data, err)
 		return
@@ -311,13 +345,13 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(providersList) < len(data.Available) {
-		data.AllURL = pageURL(query, strings.Join(data.Available, ","), cat, 0)
+		data.AllURL = pageURL(query, strings.Join(data.Available, ","), cat, 0, keep)
 	}
 	if len(resp.Results) > 0 {
-		data.NextURL = pageURL(query, strings.Join(q["p"], ","), cat, page+1)
+		data.NextURL = pageURL(query, strings.Join(q["p"], ","), cat, page+1, keep)
 	}
 	if page > 0 {
-		data.PrevURL = pageURL(query, strings.Join(q["p"], ","), cat, page-1)
+		data.PrevURL = pageURL(query, strings.Join(q["p"], ","), cat, page-1, keep)
 	}
 	data.PrevPage, data.NextPage = page-1, page+1
 	last := page
@@ -325,13 +359,50 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		last++
 	}
 	for i := max(0, page-4); i <= last; i++ {
-		data.Pages = append(data.Pages, pageLink{Num: i + 1, Index: i, URL: pageURL(query, strings.Join(q["p"], ","), cat, i), Current: i == page})
+		data.Pages = append(data.Pages, pageLink{Num: i + 1, Index: i, URL: pageURL(query, strings.Join(q["p"], ","), cat, i, keep), Current: i == page})
 	}
 	if streaming {
 		s.render(w, "foot", data)
 		return
 	}
 	s.renderHTML(w, data)
+}
+
+// requestFilters returns the search filters of the request, falling back to the
+// server's defaults, and the filter parameters set in the request.
+func (s *server) requestFilters(q url.Values) (providers.Filters, url.Values, error) {
+	f := s.filters
+	keep := url.Values{}
+	var err error
+	if q.Has("time") {
+		keep.Set("time", q.Get("time"))
+		if f.Time, err = providers.ParseTimeRange(q.Get("time")); err != nil {
+			return f, nil, err
+		}
+	}
+	if q.Has("safe") {
+		keep.Set("safe", q.Get("safe"))
+		if f.Safe, err = providers.ParseSafeSearch(q.Get("safe")); err != nil {
+			return f, nil, err
+		}
+	}
+	if q.Has("region") {
+		keep.Set("region", q.Get("region"))
+		if f.Region, err = providers.ParseRegion(q.Get("region")); err != nil {
+			return f, nil, err
+		}
+	}
+	return f, keep, nil
+}
+
+var commonRegions = []string{"en-US", "en-GB", "en-CA", "en-AU", "en-IN", "de-DE", "fr-FR", "es-ES", "it-IT", "nl-NL", "pl-PL", "pt-BR", "sv-SE", "tr-TR", "ru-RU", "ja-JP", "ko-KR", "zh-CN"}
+
+// regionChoices returns the regions offered in the page, including current.
+func regionChoices(current string) []string {
+	if current == "" || slices.Contains(commonRegions, current) {
+		return commonRegions
+	}
+	return append([]string{current}, commonRegions...)
 }
 
 // viewGrid reports whether results should be shown as a grid, the default. The view
@@ -479,8 +550,11 @@ func (s *server) timeoutOrDefault() time.Duration {
 	return defaultServeTimeout
 }
 
-func pageURL(query, providersParam string, cat providers.Category, page int) string {
+func pageURL(query, providersParam string, cat providers.Category, page int, keep url.Values) string {
 	v := url.Values{"q": {query}}
+	for k, vs := range keep {
+		v[k] = vs
+	}
 	if providersParam != "" {
 		v.Set("p", providersParam)
 	}

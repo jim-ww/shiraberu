@@ -27,6 +27,12 @@ header { position: sticky; top: 0; z-index: 2; padding: 12px 16px 0; border-bott
 .tabs > a { padding: 5px 12px; border-bottom: 3px solid transparent; text-decoration: none; color: var(--muted); }
 .tabs > a:hover { color: var(--fg); }
 .tabs > a.active { color: var(--fg); border-bottom-color: var(--link); font-weight: bold; }
+.filters { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 6px 0 8px; font-size: 13px; color: var(--muted); }
+.filters span { display: inline-flex; gap: 8px; align-items: center; }
+.filters a { color: var(--muted); text-decoration: none; }
+.filters a:hover { color: var(--fg); text-decoration: underline; }
+.filters b { color: var(--fg); }
+.filters select, .filters button { font: inherit; padding: 1px 4px; border: 1px solid var(--rule); border-radius: 3px; background: var(--bg); color: var(--fg); }
 .view { margin-left: auto; display: flex; gap: 2px; padding-bottom: 5px; color: var(--muted); }
 .view a, .view b { padding: 0 6px; }
 .view b { color: var(--fg); }
@@ -46,6 +52,7 @@ header { position: sticky; top: 0; z-index: 2; padding: 12px 16px 0; border-bott
 main { padding: 14px 16px; max-width: {{if or (eq .Category "images") (and .Grid (eq .Category "videos"))}}none{{else}}680px{{end}}; display: flex; flex-direction: column; }
 /* rendered after the streamed results, shown above them */
 main > .error, main > .status, main > .failed { order: -1; }
+main > .status + .status { margin-top: -10px; }
 .loading, .status { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
 .status a { color: var(--muted); }
 .status.empty a { color: var(--link); }
@@ -142,6 +149,7 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
   <span class="q">
     <input type="search" name="q" value="{{.Query}}" placeholder="search" aria-label="search"{{if not .Query}} autofocus{{end}} accesskey="s">
     {{if ne .Category "web"}}<input type="hidden" name="c" value="{{.Category}}">{{end}}
+    {{if .Query}}<input type="hidden" name="time" value="{{.Time}}"><input type="hidden" name="safe" value="{{.Safe}}">{{end}}
     <button type="submit">Search</button>
   </span>
 </form>
@@ -154,6 +162,13 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
   </span>
   {{end}}
 </div>
+{{if .Query}}
+<div class="filters">
+  <span>{{range .TimeLinks}}{{if .Active}}<b>{{.Name}}</b>{{else}}<a href="{{.URL}}">{{.Name}}</a>{{end}}{{end}}</span>
+  <span>safe: {{range .SafeLinks}}{{if .Active}}<b>{{.Name}}</b>{{else}}<a href="{{.URL}}">{{.Name}}</a>{{end}}{{end}}</span>
+  <span><select name="region" form="f" aria-label="region"><option value="">any region</option>{{range .Regions}}<option{{if eq . $.Region}} selected{{end}}>{{.}}</option>{{end}}</select><button type="submit" form="f">set</button></span>
+</div>
+{{end}}
 {{if .Available}}
 <details class="providers"{{if .Picking}} open{{end}}>
   <summary title="{{.Providers}}">providers: <b>{{if not .Selected}}none{{else if eq (len .Selected) (len .Available)}}all{{else}}{{$first := true}}{{range .Available}}{{if index $.Selected .}}{{if not $first}}, {{end}}{{.}}{{$first = false}}{{end}}{{end}}{{end}}</b> ({{len .Selected}}/{{len .Available}})</summary>
@@ -218,6 +233,7 @@ nav.pages b { background: var(--link); border-color: var(--link); color: var(--b
 {{if .Results}}<p class="status">{{len .Results}} results in {{.Elapsed}}{{if gt (len .Counts) 1}}{{range .Counts}} · {{.Name}} {{.N}}{{end}}{{end}} · <a href="{{.JSONURL}}">json</a></p>
 {{else if .Picking}}<p class="status">Select providers above, then apply.</p>
 {{else if and .Query (not .Error)}}<p class="status empty">No results for “{{.Query}}”. Try: {{with .AllURL}}<span><a href="{{.}}">all providers</a></span>{{end}}{{range .Tabs}}{{if not .Active}} <span><a href="{{.URL}}">{{.Name}}</a></span>{{end}}{{end}}</p>{{end}}
+{{if .Skipped}}<p class="status">skipped, can't filter by time: {{range $i, $n := .Skipped}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
 {{if .Failed}}<details class="failed"><summary>{{len .Failed}} provider{{if gt (len .Failed) 1}}s{{end}} failed</summary><ul>{{range $name, $err := .Failed}}<li title="{{$err}}"><b>{{$name}}</b>: {{$err}}</li>{{end}}</ul></details>{{end}}
 {{if or .PrevURL .NextURL}}
 <nav class="pages">
